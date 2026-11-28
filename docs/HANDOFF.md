@@ -1,5 +1,6 @@
 # Handoff: Claude Code orchestrates Codex in the background
 
+Used when Volodymyr names Codex for a task (brain rule: Claude writes and merges otherwise).
 Volodymyr works in ONE Claude Code window. Claude launches Codex as a background process, so Volodymyr
 never opens a Codex window. Same scheme as in handmake (Codex edit-only sandbox, Claude commits).
 
@@ -14,7 +15,7 @@ never opens a Codex window. Same scheme as in handmake (Codex edit-only sandbox,
 3. **Check and review.** Claude runs ruff, mypy and pytest itself, reads the diff against the acceptance
    criteria and against the binding rules of every ADR on the task's `ADRs:` line (a rule the diff reaches but
    no test covers is a blocking finding), and sends findings back with `codex exec resume --last` (fix loop).
-   Writer is Codex, reviewer is Claude, so the rule "author never merges own work" holds.
+   Writer is Codex, reviewer is Claude.
 4. **Commit, PR, merge.** Claude commits with trailer `Agent: codex`, pushes, opens the PR, waits for CI,
    merges with `gh pr merge --squash --delete-branch`. Tasks marked "Needs OK" (workflows, secret
    handling) stop for Volodymyr's explicit OK before merge.
