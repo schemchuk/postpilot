@@ -1,0 +1,34 @@
+# Leak guard for a public repo (brain ADR 008, docs/leak-guard.md).
+# Copy to .github/workflows/leak-guard.yml. Needs the repo secret BRAIN_READ_TOKEN
+# (fine-grained, the brain repo only, Contents read). Prints file:line and entry id only.
+name: leak-guard
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  leak-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: schemchuk/my_vision_of-_the_world
+          token: ${{ secrets.BRAIN_READ_TOKEN }}
+          path: .brain
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v5
+      - name: Added lines hold none of his words
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          case "$BASE" in ""|0000000000000000000000000000000000000000) BASE="$HEAD^" ;; esac
+          uv run --quiet --locked --project .brain brain guard --range "$BASE" "$HEAD"
