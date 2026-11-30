@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from postpilot.channels.paused import is_paused
+from postpilot.core.networks import ACCOUNT_NETWORKS, network_of
 from postpilot.video.publications import LINKEDIN_VIDEO_CHANNELS
 
 FACTORY_PROJECT = "beekeeper"
@@ -23,7 +24,6 @@ CHANNEL_NAMES = {
 }
 
 
-ACCOUNT_NETWORKS = ("youtube", "tiktok")
 ACCOUNT_KEY = re.compile(r"(youtube|tiktok)-[a-z0-9][a-z0-9-]{0,29}")
 HANDLE = re.compile(r"@[A-Za-z0-9._]{1,30}")
 DATE_PLACEHOLDER = "{date}"
@@ -50,12 +50,6 @@ IMPLICIT_ACCOUNTS = (
     Account("youtube", "youtube", None, "Volodymyr Shemchuk · {date}", 28),
     Account("tiktok", "tiktok"),
 )
-
-
-def network_of(channel: str) -> str:
-    """Return the network of an account channel, or the channel name itself."""
-    prefix = channel.partition("-")[0]
-    return prefix if prefix in ACCOUNT_NETWORKS else channel
 
 
 @dataclass(frozen=True)

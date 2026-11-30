@@ -237,7 +237,8 @@ class ProjectItemStore:
             ) or self.conn.execute(
                 "SELECT 1 FROM item_publications WHERE item_id = %s "
                 "AND (status IN ('PUBLISHED', 'PUBLISHING') "
-                "OR (channel = 'youtube' AND remote_ref IS NOT NULL)) LIMIT 1",
+                "OR ((channel = 'youtube' OR channel LIKE 'youtube-%%') "
+                "AND remote_ref IS NOT NULL)) LIMIT 1",
                 (item_id,),
             ).fetchone():
                 return "refused", "publishing has already started"

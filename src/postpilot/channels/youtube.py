@@ -10,6 +10,7 @@ import httpx
 
 from postpilot.channels.base import ChannelError, ChannelHeld, UncertainPublication
 from postpilot.core.limits import REELS_MAX_DURATION, first_sentence
+from postpilot.projects import IMPLICIT_ACCOUNTS, Account
 from postpilot.trace import describe_error
 from postpilot.video.label import AI_VIDEO_CAPTION_LABEL
 from postpilot.video.reel import ReelVideo
@@ -24,6 +25,16 @@ _UPLOAD = httpx.URL("https://www.googleapis.com/upload/youtube/v3/videos")
 _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]+")
 _QUOTA_REASONS = ("quotaExceeded", "rateLimitExceeded", "userRateLimitExceeded")
 _ANGLES = str.maketrans("<>", "‹›")
+
+
+_DEFAULT_ACCOUNT = IMPLICIT_ACCOUNTS[0]
+
+
+class YouTubeQuota:
+    """Shared by every YouTube account: one Google Cloud project, one quota (ADR 027 decision 7)."""
+
+    def __init__(self) -> None:
+        self.exceeded = False
 
 
 def fitting_title(text: str, override: str | None = None) -> str:
@@ -44,9 +55,18 @@ class YouTubeChannel:
         self,
         client: httpx.Client,
         *,
+        account: Account = _DEFAULT_ACCOUNT,
+        quota: YouTubeQuota | None = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
+        if account.network != "youtube":
+            raise ValueError(f"{account.name} is not a YouTube account")
+        # ADR 027 decision 1: the account name is the channel and the token provider.
+        self.name = account.name
+        self.token_provider = account.name
+        self._account = account
+        self._quota = quota if quota is not None else YouTubeQuota()
         self._client = client
         self._clock = clock
         self._sleep = sleep
@@ -66,11 +86,11 @@ class YouTubeChannel:
     ) -> str | None:
         if ref is not None and _VIDEO_ID.fullmatch(ref):
             return ref
-        if self._attempted:
+        if self._attempted or self._quota.exceeded:
             raise ChannelHeld
         self._attempted = True
         reel.validate("YouTube", REELS_MAX_DURATION)
-        description = reel.caption.translate(_ANGLES)
+        description = self._labelled(reel).translate(_ANGLES)
         if len(description.encode("utf-8")) > 5000:
             raise ChannelError("YouTube description exceeds 5000 UTF-8 bytes")
 
@@ -101,9 +121,12 @@ class YouTubeChannel:
             if reel.ai_generated:
                 text = text.removesuffix(AI_VIDEO_CAPTION_LABEL).removesuffix("\n\n")
             date = self._clock().astimezone(ZoneInfo("Europe/Berlin"))
-            title = (
-                fitting_title(text, reel.title)
-                or f"Volodymyr Shemchuk · {date:%d.%m.%Y}"
+            default_title = (
+                self._account.default_title or _DEFAULT_ACCOUNT.default_title
+            )
+            assert default_title is not None
+            title = fitting_title(text, reel.title) or default_title.replace(
+                "{date}", f"{date:%d.%m.%Y}"
             )
             response = self._request(
                 "POST",
@@ -118,7 +141,9 @@ class YouTubeChannel:
                     "snippet": {
                         "title": title.translate(_ANGLES),
                         "description": description,
-                        "categoryId": "28",
+                        "categoryId": str(
+                            self._account.category or _DEFAULT_ACCOUNT.category
+                        ),
                     },
                     "status": {
                         "privacyStatus": "public",
@@ -150,6 +175,18 @@ class YouTubeChannel:
             return self._complete(response, save_ref, token, reel)
         self._check_error(response)
         return None
+
+    def _labelled(self, reel: ReelVideo) -> str:
+        """Swap the default AI label line for the account's own (ADR 027 decision 2)."""
+        label = self._account.ai_label
+        if not reel.ai_generated or label is None:
+            return reel.caption
+        if reel.caption == AI_VIDEO_CAPTION_LABEL:
+            return label
+        suffix = f"\n\n{AI_VIDEO_CAPTION_LABEL}"
+        if reel.caption.endswith(suffix):
+            return reel.caption.removesuffix(suffix) + f"\n\n{label}"
+        raise ChannelError("An AI-generated video label is required")
 
     @staticmethod
     def _session(ref: str) -> httpx.URL:
@@ -260,8 +297,7 @@ class YouTubeChannel:
         except Exception as error:  # noqa: BLE001
             _logger.warning("YouTube thumbnail failed: %s", describe_error(error))
 
-    @staticmethod
-    def _check_error(response: httpx.Response) -> None:
+    def _check_error(self, response: httpx.Response) -> None:
         try:
             payload = response.json()
         except ValueError:
@@ -275,6 +311,7 @@ class YouTubeChannel:
                 for entry in details
             )
         ):
+            self._quota.exceeded = True
             raise UncertainPublication("YouTube quota or rate limit reached")
         if response.status_code >= 500:
             raise UncertainPublication("YouTube service unavailable")
