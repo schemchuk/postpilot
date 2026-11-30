@@ -370,7 +370,7 @@ channels may name a declared account; unknown names still fail. (3) `network_of(
 Accept: tests for valid and invalid accounts (bad key, network mismatch, unknown project channel, duplicate),
 implicit accounts, widenings incl. a new account; current `projects.toml` loads unchanged; no behaviour change.
 
-**T32b** (DONE 2026-11-30, PR pending) YouTube per account (ADR 027 decisions 4-7). Owner Claude, reviewer Claude (self-review; Codex only if Volodymyr names it).
+**T32b** (DONE 2026-11-30, PR #83) YouTube per account (ADR 027 decisions 4-7). Owner Claude, reviewer Claude (self-review; Codex only if Volodymyr names it).
 ADRs: 027 (4: token provider = channel name, shared client, import with `--account` refuses a token whose
 `channels.list?mine=true` handle differs, `check-tokens` per account; 5: default title, category, AI label line
 per account, text verbatim; 6: adapter takes the account, one adapter per declared unpaused account with a
