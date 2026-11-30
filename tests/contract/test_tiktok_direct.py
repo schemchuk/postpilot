@@ -344,7 +344,7 @@ def test_direct_telegram_result(monkeypatch, outcome, caption, expected):
     monkeypatch.setattr(tasks, "TokenCipher", Mock())
     monkeypatch.setattr(tasks, "publish_one", Mock())
     monkeypatch.setattr(tasks, "scan_projects", Mock())
-    monkeypatch.setattr(tasks.Projects, "load", list)
+    monkeypatch.setattr(tasks.Projects, "load", tasks.Projects)
     monkeypatch.setattr(tasks.ProjectItemStore, "list_due_item_ids", lambda *_: [])
     monkeypatch.setattr(tasks, "is_paused", lambda _: False)
 

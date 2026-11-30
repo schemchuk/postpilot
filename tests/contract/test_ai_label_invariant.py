@@ -40,6 +40,7 @@ from postpilot.core.models import Item, Variant
 from postpilot.core.states import ItemState
 from postpilot.core.tiktok import TikTokChoice
 from postpilot.notify.telegram import Notifier, TelegramApi
+from postpilot.projects import Account
 from postpilot.store.own_videos import OwnVideo
 from postpilot.store.project_items import ProjectItem
 from postpilot.store.repo import ItemRepo
@@ -79,6 +80,22 @@ YOUTUBE = Payload(
     "status.containsSyntheticMedia",
     "youtube",
 )
+# ADR 027 decision 2: an extra YouTube account brings its own label line.
+ACCOUNT_LABEL = "Відео створено ШІ / AI-generated video"
+ACCOUNT = Account(
+    "youtube-plitkivtsi",
+    "youtube",
+    "@plitkivtsi",
+    "Плітківці · {date}",
+    23,
+    ACCOUNT_LABEL,
+)
+YOUTUBE_ACCOUNT = Payload(
+    "/upload/youtube/v3/videos",
+    "snippet.description",
+    "status.containsSyntheticMedia",
+    "youtube-account",
+)
 DIRECT = Payload(
     "/publish/video/init/", "post_info.title", "post_info.is_aigc", "direct"
 )
@@ -114,6 +131,7 @@ CASES = (
     Case(FacebookReelsChannel, "reel", FACEBOOK, AI_VIDEO_CAPTION_LABEL),
     Case(YouTubeChannel, "own", YOUTUBE, AI_VIDEO_CAPTION_LABEL),
     Case(YouTubeChannel, "reel", YOUTUBE, AI_VIDEO_CAPTION_LABEL),
+    Case(YouTubeChannel, "reel", YOUTUBE_ACCOUNT, ACCOUNT_LABEL),
     Case(TikTokChannel, "own", DRAFT, AI_VIDEO_CAPTION_LABEL),
     Case(TikTokChannel, "own", DIRECT, AI_VIDEO_CAPTION_LABEL),
     Case(TikTokChannel, "reel", DRAFT, AI_VIDEO_CAPTION_LABEL),
@@ -135,6 +153,7 @@ CASES = (
     Case(FactoryReelsChannel, "reel ua", INSTAGRAM, AI_VIDEO_CAPTION_LABEL_UA),
     Case(FactoryReelsChannel, "reel ua", FACEBOOK, AI_VIDEO_CAPTION_LABEL_UA),
     Case(FactoryReelsChannel, "reel", YOUTUBE, AI_VIDEO_CAPTION_LABEL),
+    Case(FactoryReelsChannel, "reel", YOUTUBE_ACCOUNT, ACCOUNT_LABEL),
     Case(FactoryReelsChannel, "reel", DRAFT, AI_VIDEO_CAPTION_LABEL),
     Case(FactoryReelsChannel, "reel", DIRECT, AI_VIDEO_CAPTION_LABEL),
     Case(FactoryReelsChannel, "reel", FALLBACK, AI_VIDEO_CAPTION_LABEL),
@@ -324,6 +343,8 @@ def reel_destination(target, client):
         return FacebookReelsChannel(FacebookSettings("123"), client)
     if target == "youtube":
         return YouTubeChannel(client, clock=lambda: NOW)
+    if target == "youtube-account":
+        return YouTubeChannel(client, account=ACCOUNT, clock=lambda: NOW)
     assert target in {"draft", "direct", "fallback"}
     return TikTokChannel(client, mode="draft" if target == "draft" else "direct")
 
@@ -452,7 +473,8 @@ def publish_case(case, ai, client, monkeypatch):
             read_token,
             project_assets(item, case.kind, ai, VIDEO),
             caption_limit=2200 if target == "instagram" else None,
-            use_release_video=target in {"youtube", "direct", "draft", "fallback"},
+            use_release_video=target
+            in {"youtube", "youtube-account", "direct", "draft", "fallback"},
             tiktok_choice=(lambda *_: choice)
             if target in {"direct", "fallback"}
             else None,
@@ -520,6 +542,7 @@ def test_ai_label_in_outgoing_payload(case, ai, monkeypatch):
         AI_VIDEO_CAPTION_LABEL,
         AI_IMAGE_CAPTION_LABEL,
         AI_VIDEO_CAPTION_LABEL_UA,
+        ACCOUNT_LABEL,
     ):
         if candidate == label:
             assert caption.splitlines().count(candidate) == 1

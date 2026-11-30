@@ -370,7 +370,7 @@ channels may name a declared account; unknown names still fail. (3) `network_of(
 Accept: tests for valid and invalid accounts (bad key, network mismatch, unknown project channel, duplicate),
 implicit accounts, widenings incl. a new account; current `projects.toml` loads unchanged; no behaviour change.
 
-**T32b** (after T33b, Volodymyr 2026-11-30) YouTube per account (ADR 027 decisions 4-7). Owner Claude, reviewer Claude (self-review; Codex only if Volodymyr names it).
+**T32b** (DONE 2026-11-30, PR pending) YouTube per account (ADR 027 decisions 4-7). Owner Claude, reviewer Claude (self-review; Codex only if Volodymyr names it).
 ADRs: 027 (4: token provider = channel name, shared client, import with `--account` refuses a token whose
 `channels.list?mine=true` handle differs, `check-tokens` per account; 5: default title, category, AI label line
 per account, text verbatim; 6: adapter takes the account, one adapter per declared unpaused account with a
@@ -379,6 +379,10 @@ invariant.
 Accept: tests: two YouTube adapters publish to their own tokens and default titles; `youtube` payload is
 byte-identical to before; import refuses a foreign handle; quota hold spans accounts; AI label table (T30)
 covers the account label; `youtube-plitkivtsi` not used by S3.
+Notes from T32b: `network_of()` moved to `core/networks.py` (stores import it without a cycle; `projects`
+re-exports it). Publication table and the intake "publishing has started" check already go by network;
+the intake notice title line and Telegram labels stay for T32d. 429 and rate-limit reasons also hold every
+YouTube account for the run (same quota project).
 
 **T32c** TikTok per account (ADR 027 decisions 4-6). Owner Claude, reviewer Claude (self-review; Codex only if Volodymyr names it).
 ADRs: 027 (4: token per account, rotation per account, `/renew` names the account, signed state carries the

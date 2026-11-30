@@ -15,6 +15,7 @@ from postpilot.core.models import (
     Source,
     Variant,
 )
+from postpilot.core.networks import network_of
 from postpilot.core.states import IllegalTransition, ItemState, ensure_transition
 from postpilot.store.bot_state import BotState
 
@@ -73,7 +74,12 @@ class _DuplicateInboxUpdate(Exception):
 
 
 def _publication_table(channel: str) -> str:
-    return "video_publications" if channel in {"youtube", "tiktok"} else "publications"
+    # ADR 027 decision 6: every YouTube and TikTok account keeps resumable refs here.
+    return (
+        "video_publications"
+        if network_of(channel) in {"youtube", "tiktok"}
+        else "publications"
+    )
 
 
 class ItemRepo:

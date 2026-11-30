@@ -42,7 +42,7 @@ from postpilot.channels.paused import is_paused
 from postpilot.channels.registry import build_channels, build_own_video_channels
 from postpilot.channels.threads import ThreadsChannel
 from postpilot.channels.tiktok import TikTokChannel
-from postpilot.channels.youtube import YouTubeChannel
+from postpilot.channels.youtube import YouTubeChannel, YouTubeQuota
 from postpilot.config import ConfigError, HeyGenSettings, Settings
 from postpilot.core.approval import (
     ProjectApprovalError,
@@ -51,6 +51,7 @@ from postpilot.core.approval import (
 )
 from postpilot.core.limits import LINKEDIN_TEXT_LIMIT
 from postpilot.core.models import Item
+from postpilot.core.networks import network_of
 from postpilot.core.publisher import ChannelResult, Publisher
 from postpilot.core.repo_safety import check_repo, finalize_links
 from postpilot.core.states import IllegalTransition, ItemState
@@ -630,23 +631,23 @@ def publish_reels(
                     f"projects:disabled:{project.key}",
                     f"Project {project.key} is disabled",
                 )
-        youtube_token: str | None = None
-        youtube_checked = False
+        youtube_tokens: dict[str, str | None] = {}
         tiktok_token: str | None = None
         tiktok_checked = False
 
         def read_token(provider: str) -> str | None:
-            nonlocal youtube_token, youtube_checked, tiktok_token, tiktok_checked
-            if provider == YouTubeChannel.token_provider:
-                if not youtube_checked and settings.youtube is not None:
-                    youtube_checked = True
+            nonlocal tiktok_token, tiktok_checked
+            account = projects.account(provider)
+            if account is not None and account.network == "youtube":
+                if provider not in youtube_tokens and settings.youtube is not None:
+                    youtube_tokens[provider] = None
                     try:
-                        youtube_token = YouTubeTokenManager(
-                            settings.youtube, store, client
+                        youtube_tokens[provider] = YouTubeTokenManager(
+                            settings.youtube, store, client, provider
                         ).access_token()
                     except YouTubeRefreshError as error:
                         logger.warning("%s", error)
-                return youtube_token
+                return youtube_tokens.get(provider)
             if provider == TikTokChannel.token_provider:
                 if not tiktok_checked and settings.tiktok is not None:
                     tiktok_checked = True
@@ -700,8 +701,19 @@ def publish_reels(
             retry=retry,
         )
 
+        youtube_quota = YouTubeQuota()
         if settings.youtube is not None and not is_paused(YouTubeChannel.name):
-            reel_channels.append(YouTubeChannel(client, clock=_now))
+            reel_channels.append(
+                YouTubeChannel(client, quota=youtube_quota, clock=_now)
+            )
+        # ADR 027 decision 3: extra accounts serve only projects that list them.
+        account_channels: list[VideoChannel] = [
+            YouTubeChannel(client, account=account, quota=youtube_quota, clock=_now)
+            for account in projects.extra_accounts()
+            if account.network == "youtube"
+            and settings.youtube is not None
+            and not is_paused(account.name)
+        ]
         tiktok = None
         tiktok_settings = None
         if settings.tiktok is not None and not is_paused(TikTokChannel.name):
@@ -709,7 +721,10 @@ def publish_reels(
             if tiktok.mode == "direct":
                 tiktok_settings = TikTokSettingsStore(conn)
             reel_channels.append(tiktok)
-        permalinks = {channel.name: channel.permalink for channel in reel_channels}
+        permalinks = {
+            channel.name: channel.permalink
+            for channel in (*reel_channels, *account_channels)
+        }
 
         def notify_result(item_id: UUID, name: str, result: ChannelResult) -> None:
             if result.outcome == "skipped" and result.error is not None:
@@ -764,14 +779,13 @@ def publish_reels(
                     read_token,
                     assets,
                     caption_limit=2200 if channel.name == _INSTAGRAM_TARGET else None,
-                    use_release_video=channel.name
-                    in {YouTubeChannel.name, TikTokChannel.name},
+                    use_release_video=network_of(channel.name) in {"youtube", "tiktok"},
                     tiktok_choice=tiktok_settings.get
                     if tiktok_settings is not None
                     and channel.name == TikTokChannel.name
                     else None,
                 )
-                for channel in reel_channels
+                for channel in (*reel_channels, *account_channels)
             ]
             if settings.linkedin is not None:
                 targets.extend(
@@ -864,18 +878,33 @@ def check_tokens(settings: Settings, conn: Connection[TupleRow]) -> None:
                 )
         if settings.youtube is not None:
             try:
-                YouTubeTokenManager(settings.youtube, store, client).access_token()
-            except YouTubeRefreshError:
-                state.send_token_alert_once(
-                    "youtube",
-                    now.date(),
-                    partial(
-                        notifier.send_alert,
-                        "youtube: token missing or refresh failed; re-run local consent "
-                        'from docs/runbook.md ("YouTube Shorts setup"), then run '
-                        "postpilot youtube-import-token",
-                    ),
-                )
+                projects = Projects.load()
+            except ProjectsConfigError as error:
+                logger.warning("Project configuration invalid: %s", error)
+                projects = Projects()
+            for account in projects.accounts("youtube"):
+                if account.name != "youtube" and is_paused(account.name):
+                    continue
+                try:
+                    YouTubeTokenManager(
+                        settings.youtube, store, client, account.name
+                    ).access_token()
+                except YouTubeRefreshError:
+                    label = account.name
+                    command = "postpilot youtube-import-token"
+                    if account.handle is not None:
+                        label = f"{account.name} ({account.handle})"
+                        command += f" --account {account.name}"
+                    state.send_token_alert_once(
+                        account.name,
+                        now.date(),
+                        partial(
+                            notifier.send_alert,
+                            f"{label}: token missing or refresh failed; re-run local "
+                            'consent from docs/runbook.md ("YouTube Shorts setup"), '
+                            f"then run {command}",
+                        ),
+                    )
         managers = _managers(settings, store, client)
         report = service.check_tokens(
             managers.values(), notifier.send_alert, state, now
@@ -1420,13 +1449,39 @@ def publish_due(settings: Settings, conn: Connection[TupleRow]) -> None:
         _record_weekly_publications(conn, repo)
 
 
-def youtube_import_token(settings: Settings, conn: Connection[TupleRow]) -> None:
+def youtube_import_token(
+    settings: Settings, conn: Connection[TupleRow], *, account: str | None = None
+) -> None:
     token = os.getenv("YOUTUBE_REFRESH_TOKEN")
     if not token or not token.strip():
         raise ValueError("YOUTUBE_REFRESH_TOKEN is required")
-    TokenStore(conn, TokenCipher(settings.token_encryption_key)).save(
-        "youtube", "", REFRESH_TOKEN_STORAGE_EXPIRY, token
+    store = TokenStore(conn, TokenCipher(settings.token_encryption_key))
+    if account is None:
+        store.save("youtube", "", REFRESH_TOKEN_STORAGE_EXPIRY, token)
+        return
+    # ADR 027 decision 4: an extra account's token must belong to its declared handle.
+    declared = next(
+        (
+            entry
+            for entry in Projects.load().extra_accounts()
+            if entry.name == account and entry.network == "youtube"
+        ),
+        None,
     )
+    if declared is None or declared.handle is None:
+        raise ConfigError(f"{account} is not a YouTube account in config/projects.toml")
+    if settings.youtube is None:
+        raise ConfigError("YouTube client credentials are required")
+    with httpx.Client() as client:
+        manager = YouTubeTokenManager(settings.youtube, store, client, account)
+        handle = manager.channel_handle(manager.refresh(token))
+    if handle is None or handle.lower() != declared.handle.lower():
+        raise ValueError(
+            f"{account}: the token belongs to {handle or 'an unknown channel'}, "
+            f"not {declared.handle}; pick {declared.handle} on the consent screen"
+        )
+    store.save(account, "", REFRESH_TOKEN_STORAGE_EXPIRY, token)
+    print(f"{account}: token for {handle} imported")
 
 
 def tiktok_import_token(settings: Settings, conn: Connection[TupleRow]) -> None:

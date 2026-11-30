@@ -197,6 +197,8 @@ def main(argv: list[str] | None = None) -> int:
             subparser.add_argument("path", type=Path)
         if command in {"render-video", "publish-reels"}:
             subparser.add_argument("--retry", action="store_true")
+        if command == "youtube-import-token":
+            subparser.add_argument("--account", help="declared account, e.g. youtube-x")
 
     args = parser.parse_args(argv)
     if args.command is None:
@@ -272,6 +274,8 @@ def main(argv: list[str] | None = None) -> int:
         database_job = partial(tasks.render_video, retry=args.retry)
     elif args.command == "publish-reels":
         database_job = partial(tasks.publish_reels, retry=args.retry)
+    elif args.command == "youtube-import-token" and args.account is not None:
+        database_job = partial(tasks.youtube_import_token, account=args.account)
     elif args.command == "tiktok-sandbox-check":
         database_job = partial(tasks.tiktok_sandbox_check, path=args.path)
     assert database_job is not None
