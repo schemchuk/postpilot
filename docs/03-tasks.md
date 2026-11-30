@@ -404,13 +404,15 @@ project (channels `youtube-plitkivtsi`, `tiktok-plitkivtsi`, approval `auto`: Vo
 `projects-ok` by Volodymyr. Publishing contract doc: `post_de.txt` holds the text in any language.
 Accept: `check-tokens` green for both accounts; first `hivewood` release published to its channels only.
 
-**T33a** UA assets at intake (ADR 028 decisions 1, 3, 5). Owner Claude, reviewer Claude (self-review).
+**T33a** (DONE 2026-11-30, PR #81) UA assets at intake (ADR 028 decisions 1, 3, 5). Owner Claude, reviewer Claude (self-review).
 ADRs: 028 (1: `video_ua.mp4` + `post_ua.txt` both or neither, optional `cover_ua.png`, limits as DE; 3: no UA pair
 -> FB/IG skipped with the reason in the notice, other channels not held; 5: verbatim); 025 (intake, fingerprints).
 Accept: tests: release with the UA pair is taken in with per-channel files; one UA file alone rejects intake;
 release without UA drops FB/IG only and says why; UA files hash-checked before publishing; no rewrite.
 
 **T33b** FB/IG publish the UA version (ADR 028 decisions 2, 4). Owner Claude, reviewer Claude (self-review).
+Note from T33a: the 2,200 Instagram limit is still checked on `post_de.txt` when Instagram stays in the
+targets; drop it there once FB/IG publish `post_ua.txt`. UA hashes are in `assets`, check them before upload.
 ADRs: 028 (2: FB/IG take UA video, caption, cover; all other channels byte-identical to before; 4: UA label);
 024 (cover as thumbnail); T30 AI-label invariant.
 Accept: tests: FB and IG upload the UA video and caption with the UA label; LinkedIn DE, Threads, YouTube,
