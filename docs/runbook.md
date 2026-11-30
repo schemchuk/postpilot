@@ -287,7 +287,7 @@ POST, body `{"ref":"main"}`, headers `Authorization: Bearer <PAT>`,
 | snapshot-traffic.yml | daily 07:30 |
 | draft-weekly.yml | Wednesday 18:00 Europe/Berlin (job timezone Europe/Berlin) |
 | publish-due.yml | Friday 09:00 |
-| render-video.yml | Friday 10:00 |
+| render-video.yml | Friday 10:00 (PAUSED since 2026-11-30: workflow and cron job disabled) |
 
 The jobs were created on 2026-11-20 through the cron-job.org REST API (https://docs.cron-job.org/rest-api.html):
 API key `CRONJOB_API_KEY` in `.env` only (created in cron-job.org Settings -> API keys, no IP limit;
