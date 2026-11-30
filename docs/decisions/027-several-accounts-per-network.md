@@ -1,6 +1,7 @@
 # 027. Several accounts per network
 
-Status: PROPOSED (draft 2026-11-30, answers issue #76 from `schemchuk/hivewood` task T00; amends ADR 005
+Status: ACCEPTED (Volodymyr, 2026-11-30; his answers: TikTok `@plitkivtsi` public, `hivewood` publishes
+publicly only to its own YouTube and TikTok, title and category left to Claude. Answers issue #76 from `schemchuk/hivewood` task T00; amends ADR 005
 token providers, ADR 025 channel names and ADR 026 decisions 3 and 6)
 
 ## Context
@@ -10,7 +11,7 @@ Every network has exactly one account today. The video channels `youtube` (chann
 (S4, ADR 024/025). Issue #76 asks for a second account per network so that a new project gets its own
 audience: mixing unrelated niches in one channel confuses the recommendation algorithm and both audiences.
 
-First case: the `hivewood` project wants the YouTube brand channel `@plitkivtsi` (same Google login as
+First case: the `hivewood` project (the cartoon micro-sitcom «Плітківці», Ukrainian text) wants the YouTube brand channel `@plitkivtsi` (same Google login as
 `shemchuk`, the channel is picked on the OAuth consent screen) and the TikTok account `@plitkivtsi`.
 Existing channels and the beekeeper project must keep working unchanged.
 
@@ -49,17 +50,21 @@ Facts that limit the design:
    [accounts.youtube-plitkivtsi]
    network = "youtube"
    handle = "@plitkivtsi"
-   default_title = "Плитківці · {date}"   # placeholder, Volodymyr decides
-   category = 26                          # placeholder, Volodymyr decides
+   default_title = "Плітківці · {date}"
+   category = 23                          # Comedy: a cartoon sitcom
+   ai_label = "Відео створено ШІ / AI-generated video"
 
    [accounts.tiktok-plitkivtsi]
    network = "tiktok"
    handle = "@plitkivtsi"
+   ai_label = "Відео створено ШІ / AI-generated video"
    ```
 
    The loader rejects an account whose key does not start with its `network` and a project channel that is
    neither a built-in channel nor a declared account. `youtube` and `tiktok` are implicit accounts with
-   today's values (default title `Volodymyr Shemchuk · {date}`, category 28).
+   today's values (default title `Volodymyr Shemchuk · {date}`, category 28, the German/English AI label).
+   `ai_label` replaces only the caption/description label line; the platform flags
+   (`containsSyntheticMedia`, `is_aigc`) stay as in ADR 026 and the label is never dropped (T30 invariant).
 
 3. **Who may use an account.** An extra account is used only by projects that list it in `channels`. It is
    never added to S1, S3 (own videos from `/work`) or any default channel set. A project may list
@@ -78,10 +83,13 @@ Facts that limit the design:
      (`TikTok @plitkivtsi`), and the signed OAuth state carries the account's provider name (the state
      format already allows `-`).
 
-5. **Per-account values.** The default YouTube title and the category come from the account. TikTok
+5. **Per-account values.** The default YouTube title, the category and the AI label line come from the
+   account. The text itself stays verbatim from the release's `post_de.txt`, whatever its language (the
+   file keeps its name for contract compatibility; the contract doc says so). TikTok
    creator info, privacy options and per-item TikTok settings are read and stored per (item, channel).
    `TIKTOK_MODE` stays global: in `direct` mode an unaudited app can post only to private accounts, so a
-   public extra account stays in `draft` mode (inbox) like `tiktok` until the audit. The intake notice and
+   public extra account stays in `draft` mode (inbox) like `tiktok` until the audit. `@plitkivtsi` is
+   public (Volodymyr, 2026-11-30): its reels arrive as inbox drafts he finishes in the TikTok app. The intake notice and
    the Telegram result lines name the account handle, so it is clear which channel got what.
 
 6. **Network, not name.** Code that today compares a channel with `"youtube"` or `"tiktok"` asks the
@@ -105,25 +113,17 @@ Facts that limit the design:
   gets a `channel` column if it does not have one (one migration).
 - All YouTube accounts share 100 uploads per day; at today's volume (at most a few per day) that is far.
 - A second TikTok account needs the same public/private choice as the first until the audit.
-- Adding the `hivewood` project itself (repo, kinds, approval, max per day) is a separate `projects.toml`
-  change after this ADR, with Volodymyr's answers on approval (`tap` or `auto`) and its channels.
+- Adding the `hivewood` project itself is a separate `projects.toml` change after T32a-d: channels
+  `youtube-plitkivtsi` and `tiktok-plitkivtsi` only (Volodymyr, 2026-11-30); approval `tap` unless he says
+  `auto` for it (ADR 025 needs an explicit OK for `auto`).
 
-## Open questions for Volodymyr
-
-1. YouTube `@plitkivtsi`: default title (used when the text has no fitting first line) and category
-   (26 Howto & Style? 28 Science & Technology?).
-2. TikTok `@plitkivtsi`: public (inbox drafts you finish in the app) or private (Direct Post) until the
-   audit?
-3. Should `hivewood` also go to LinkedIn, Threads, Instagram, Facebook (your accounts), or only to its own
-   YouTube and TikTok?
-
-## Proposed tasks (each one PR, after acceptance)
+## Tasks (each one PR, details in 03-tasks)
 
 - T32a Accounts in `projects.toml`: parser, validation, `network_of()`, guard widenings; no behaviour
   change for existing channels.
-- T32b YouTube per account: adapter and token manager take the account; per-account title and category;
+- T32b YouTube per account: adapter and token manager take the account; per-account title, category and AI label;
   import with `--account` and handle check; `check-tokens`; shared quota hold.
-- T32c TikTok per account: adapter, token manager, rotation, `/renew` per account, creator info and
+- T32c TikTok per account: adapter, AI label, token manager, rotation, `/renew` per account, creator info and
   per-item settings per channel (migration), import with handle check.
 - T32d Replace literal `youtube`/`tiktok` checks in stores, intake notice and Telegram labels by the
   network; intake notice names handles.

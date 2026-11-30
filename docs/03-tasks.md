@@ -359,6 +359,51 @@ reorder of `channels`, whitespace/comment change, missing base); test that the s
 project and field; CI job checked live once on a throwaway PR that adds a channel (fails without the label,
 passes after Volodymyr adds it), PR closed unmerged.
 
+**T32a** Accounts in `config/projects.toml` (ADR 027 decisions 1-3, 8). Owner Claude, reviewer Codex.
+ADRs: 027 (1: extra account = channel `<network>-<account>`, `youtube`/`tiktok` unchanged; 2: `[accounts.*]`
+with `network`, `handle`, optional `default_title`, `category`, `ai_label`, key must start with its network;
+3: an extra account only for projects that list it, never in S1/S3 sets; 8: a new or changed account is a
+widening); 025 (decision 2).
+(1) Parser and dataclass `Account`; implicit accounts `youtube`, `tiktok` with today's values. (2) Project
+channels may name a declared account; unknown names still fail. (3) `network_of(channel)` helper.
+(4) `widenings()` reports `accounts.<name>: new account` and changed `network`/`handle`.
+Accept: tests for valid and invalid accounts (bad key, network mismatch, unknown project channel, duplicate),
+implicit accounts, widenings incl. a new account; current `projects.toml` loads unchanged; no behaviour change.
+
+**T32b** YouTube per account (ADR 027 decisions 4-7). Owner Claude, reviewer Codex.
+ADRs: 027 (4: token provider = channel name, shared client, import with `--account` refuses a token whose
+`channels.list?mine=true` handle differs, `check-tokens` per account; 5: default title, category, AI label line
+per account, text verbatim; 6: adapter takes the account, one adapter per declared unpaused account with a
+token; 7: `quotaExceeded` on one holds all YouTube accounts for the run); 026 (decisions 3, 4, 8); T30 AI label
+invariant.
+Accept: tests: two YouTube adapters publish to their own tokens and default titles; `youtube` payload is
+byte-identical to before; import refuses a foreign handle; quota hold spans accounts; AI label table (T30)
+covers the account label; `youtube-plitkivtsi` not used by S3.
+
+**T32c** TikTok per account (ADR 027 decisions 4-6). Owner Claude, reviewer Codex.
+ADRs: 027 (4: token per account, rotation per account, `/renew` names the account, signed state carries the
+provider, import checks `user/info`; 5: AI label per account, creator info and per-item settings per (item,
+channel), `TIKTOK_MODE` global); 026 (decision 5).
+(1) Migration: `tiktok_settings` keyed by (item, channel) if it is not already. (2) Draft result lines and
+renewal prompts name the handle.
+Accept: tests: two TikTok accounts refresh and rotate independently; `/renew` for `tiktok-plitkivtsi` writes
+only its token; migration up/down; `tiktok` behaviour unchanged.
+
+**T32d** Network, not name (ADR 027 decision 6). Owner Claude, reviewer Codex.
+ADRs: 027 (6).
+Replace literal `"youtube"`/`"tiktok"` checks (`store/repo.py`, `store/project_items.py`,
+`sources/project_release.py`, Telegram labels) with `network_of()`; intake notice names each account handle.
+Accept: grep test or review shows no literal channel check left outside the adapters and config; intake notice
+test for a project with `youtube-plitkivtsi`.
+
+**T32e** Runbook and live accounts for `@plitkivtsi` (ADR 027 decision 4). Owner Claude; Volodymyr runs the
+consents.
+Runbook: brand channel consent (pick the channel on the consent screen), second TikTok account login, import
+with `--account`, `check-tokens`. Then a separate PR adds `[accounts.*]` for `@plitkivtsi` and the `hivewood`
+project (channels `youtube-plitkivtsi`, `tiktok-plitkivtsi`, approval `tap` unless Volodymyr says `auto`),
+`projects-ok` by Volodymyr. Publishing contract doc: `post_de.txt` holds the text in any language.
+Accept: `check-tokens` green for both accounts; first `hivewood` release published to its channels only.
+
 ## Order
-T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31.
+T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T32e.
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.
