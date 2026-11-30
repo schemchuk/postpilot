@@ -17,6 +17,7 @@ from postpilot.core.limits import (
     REELS_MAX_DURATION,
     REELS_MIN_DURATION,
 )
+from postpilot.core.networks import network_of
 from postpilot.notify.telegram import Notifier, TelegramError, tiktok_preview
 from postpilot.projects import CHANNEL_NAMES, POST_CHANNELS, Project, Projects
 from postpilot.sources.release_assets import (
@@ -363,7 +364,20 @@ def _releases(
     logger.warning("Project %s release scan reached the 10-page cap", project.key)
 
 
-def _notice(project: Project, item: ProjectItem, status: IntakeStatus) -> str:
+def _channel_label(channel: str, projects: Projects) -> str:
+    account = projects.account(channel)
+    if account is None or account.handle is None:
+        return channel
+    return f"{channel} ({account.handle})"
+
+
+def _notice(
+    project: Project,
+    item: ProjectItem,
+    status: IntakeStatus,
+    projects: Projects | None = None,
+) -> str:
+    projects = projects or Projects()
     local = item.release_at.astimezone(ZoneInfo("Europe/Berlin"))
     channels = item.channels if item.channels is not None else project.channels
     lines = [
@@ -371,7 +385,7 @@ def _notice(project: Project, item: ProjectItem, status: IntakeStatus) -> str:
             f"Project {project.key} {item.tag} · scheduled {_WEEKDAYS[local.weekday()]} "
             f"{local:%d.%m %H:%M} Berlin · {status}"
         ),
-        f"Channels: {', '.join(channels)} · AI label: {'yes' if item.ai and (item.kind == 'reel' or item.image_name) else 'no'}",
+        f"Channels: {', '.join(_channel_label(c, projects) for c in channels)} · AI label: {'yes' if item.ai and (item.kind == 'reel' or item.image_name) else 'no'}",
     ]
     if item.image_name:
         lines.append("Image: yes")
@@ -395,13 +409,21 @@ def _notice(project: Project, item: ProjectItem, status: IntakeStatus) -> str:
         )
     elif item.post_ua is not None and any(n in channels for n in META_CHANNELS):
         lines.append("Facebook, Instagram: Ukrainian video and caption.")
-    if item.kind == "reel" and "youtube" in channels:
+    # ADR 027 decision 6: every YouTube account gets its own title line, by network.
+    youtube = [c for c in channels if network_of(c) == "youtube"]
+    if item.kind == "reel" and youtube:
         title = fitting_title(item.post_de, item.title_de)
-        lines.append(
-            f"YouTube title: {title}"
-            if title
-            else "YouTube will use the default title."
-        )
+        for channel in youtube:
+            name = (
+                "YouTube"
+                if channel == "youtube"
+                else f"YouTube {_channel_label(channel, projects)}"
+            )
+            lines.append(
+                f"{name} title: {title}"
+                if title
+                else f"{name} will use the default title."
+            )
     elif item.kind == "reel":
         lines.append("YouTube title: channel omitted.")
     lines.append(f"https://github.com/{project.repo}/releases/tag/{quote(item.tag)}")
@@ -430,6 +452,8 @@ def _intake(
                 return
             targets = item.channels or project.channels
             item_id = store.preview_item_id(item)
+            # The TikTok choice buttons serve only Volodymyr's own `tiktok` (T32c notes);
+            # extra TikTok accounts go to their inbox.
             tiktok_details, rows = tiktok_preview(
                 item_id,
                 tiktok_creator if item.kind == "reel" and "tiktok" in targets else None,
@@ -437,7 +461,7 @@ def _intake(
                 inbox_fallback=True,
             )
             if project.approval == "auto":
-                notice = _notice(project, item, status) + tiktok_details
+                notice = _notice(project, item, status, projects) + tiktok_details
                 if (
                     item.kind == "reel"
                     and "threads" in (item.channels or project.channels)
@@ -464,7 +488,7 @@ def _intake(
                 message_id = notify.send_project_preview(
                     item_id,
                     photo,
-                    _notice(project, item, status),
+                    _notice(project, item, status, projects),
                     item.post_de + label
                     if item.kind == "reel" or "linkedin-de" in targets
                     else None,

@@ -10,7 +10,7 @@ import pytest
 
 from postpilot.core.tiktok import TikTokSelection
 from postpilot.notify.telegram import Notifier, TelegramApi
-from postpilot.projects import Project, Projects
+from postpilot.projects import Account, Project, Projects
 from postpilot.sources.project_release import (
     _notice,
     _releases,
@@ -416,6 +416,34 @@ def test_youtube_title_asset(raw_title, title, notice):
         "size": len(raw_title),
     }
     assert notice in _notice(project, reel, "new")
+
+
+def test_notice_names_each_youtube_account_by_network():
+    # T32d: an extra YouTube account gets its own title line and its handle shows.
+    plitkivtsi = Account("youtube-plitkivtsi", "youtube", "@plitkivtsi")
+    projects = Projects(accounts=(plitkivtsi,))
+    project = replace(PROJECT, channels=("youtube", "youtube-plitkivtsi"))
+    reel, _ = load(release_files() | {"title_de.txt": b"Titel"}, project)
+
+    notice = _notice(project, reel, "new", projects)
+
+    assert "Channels: youtube, youtube-plitkivtsi (@plitkivtsi)" in notice
+    assert "YouTube title: Titel" in notice
+    assert "YouTube youtube-plitkivtsi (@plitkivtsi) title: Titel" in notice
+    assert "channel omitted" not in notice
+
+
+def test_notice_with_only_an_extra_youtube_account_is_not_omitted():
+    plitkivtsi = Account("youtube-plitkivtsi", "youtube", "@plitkivtsi")
+    project = replace(PROJECT, channels=("youtube-plitkivtsi",))
+    reel, _ = load(release_files() | {"title_de.txt": b"a" * 101}, project)
+
+    notice = _notice(project, reel, "new", Projects(accounts=(plitkivtsi,)))
+
+    assert (
+        "YouTube youtube-plitkivtsi (@plitkivtsi) will use the default title." in notice
+    )
+    assert "YouTube title: channel omitted." not in notice
 
 
 def test_oversized_youtube_title_asset_keeps_reel_intake(reel_downloads):

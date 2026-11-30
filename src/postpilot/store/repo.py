@@ -15,7 +15,7 @@ from postpilot.core.models import (
     Source,
     Variant,
 )
-from postpilot.core.networks import network_of
+from postpilot.core.networks import ACCOUNT_NETWORKS, network_of
 from postpilot.core.states import IllegalTransition, ItemState, ensure_transition
 from postpilot.store.bot_state import BotState
 
@@ -77,7 +77,7 @@ def _publication_table(channel: str) -> str:
     # ADR 027 decision 6: every YouTube and TikTok account keeps resumable refs here.
     return (
         "video_publications"
-        if network_of(channel) in {"youtube", "tiktok"}
+        if network_of(channel) in ACCOUNT_NETWORKS
         else "publications"
     )
 

@@ -235,6 +235,7 @@ class ProjectItemStore:
             if (
                 item.fingerprint is not None and previous_state == "PUBLISHED"
             ) or self.conn.execute(
+                # The LIKE pair is network_of(channel) == "youtube" (ADR 027 decision 6).
                 "SELECT 1 FROM item_publications WHERE item_id = %s "
                 "AND (status IN ('PUBLISHED', 'PUBLISHING') "
                 "OR ((channel = 'youtube' OR channel LIKE 'youtube-%%') "
