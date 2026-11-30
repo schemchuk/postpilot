@@ -526,12 +526,14 @@ class Notifier:
         else:
             self.api.send_message(self.chat_id, _truncate(text))
 
-    def send_tiktok_draft(self, caption: str, *, fallback: bool = False) -> None:
+    def send_tiktok_draft(
+        self, caption: str, *, fallback: bool = False, channel: str = "tiktok"
+    ) -> None:
         heading = (
-            "tiktok: no TikTok choice by release time, sent to your TikTok inbox. "
+            f"{channel}: no TikTok choice by release time, sent to your TikTok inbox. "
             "Finish in the TikTok app."
             if fallback
-            else "tiktok: in your TikTok inbox, finish in the TikTok app."
+            else f"{channel}: in your TikTok inbox, finish in the TikTok app."
         )
         if not caption:
             self.send_alert(f"{heading}\nNo caption.")
@@ -561,10 +563,14 @@ class Notifier:
         if note:
             self.send_alert(note)
 
-    def send_renewal_prompt(self, provider: str, url: str) -> None:
-        label = {"linkedin": "LinkedIn", "threads": "Threads", "tiktok": "TikTok"}.get(
-            provider, provider
-        )
+    def send_renewal_prompt(
+        self, provider: str, url: str, *, label: str | None = None
+    ) -> None:
+        label = label or {
+            "linkedin": "LinkedIn",
+            "threads": "Threads",
+            "tiktok": "TikTok",
+        }.get(provider, provider)
         text = f"Renew {label} token"
         self.api.send_message(
             self.chat_id,

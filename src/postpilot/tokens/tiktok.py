@@ -20,6 +20,10 @@ class TikTokTokenUnavailable(TikTokTokenError):
     """Consent is missing, expired or revoked. Publishing should be held."""
 
 
+class TikTokWrongAccount(TikTokTokenError):
+    """The consent belongs to another TikTok user than the declared handle."""
+
+
 @dataclass(frozen=True)
 class TikTokGrant:
     open_id: str
@@ -28,7 +32,6 @@ class TikTokGrant:
 
 
 class TikTokTokenManager:
-    provider = "tiktok"
     refresh_under_days = 30
 
     def __init__(
@@ -37,7 +40,14 @@ class TikTokTokenManager:
         store: TokenStore,
         client: httpx.Client,
         clock: Callable[[], datetime],
+        provider: str = "tiktok",
+        handle: str | None = None,
     ) -> None:
+        # ADR 027 decision 4: every account shares the app, only the refresh token differs.
+        self.provider = provider
+        self.handle = handle
+        self.label = f"TikTok {handle}" if handle else "TikTok"
+        self.display_name: str | None = None
         self._settings = settings
         self._store = store
         self._client = client
@@ -61,18 +71,22 @@ class TikTokTokenManager:
 
     def complete_renewal(self, code: str) -> datetime:
         with self._store.lock_provider(self.provider):
-            _, grant = self._exchange(
+            access, refresh, grant = self._exchange(
                 grant_type="authorization_code",
                 code=code,
                 redirect_uri=self._settings.redirect_uri,
             )
+            self._check_account(access)
+            self._save(refresh, grant)
         return grant.refresh_expires_at
 
     def import_token(self, refresh_token: str) -> TikTokGrant:
         with self._store.lock_provider(self.provider):
-            _, grant = self._exchange(
+            access, refresh, grant = self._exchange(
                 grant_type="refresh_token", refresh_token=refresh_token
             )
+            self._check_account(access)
+            self._save(refresh, grant)
         return grant
 
     def access_token(self) -> str:
@@ -83,17 +97,66 @@ class TikTokTokenManager:
                 or not token.refresh_token
                 or token.expires_at <= self._clock()
             ):
-                raise TikTokTokenUnavailable("TikTok refresh token missing or expired")
-            access, _ = self._exchange(
+                raise TikTokTokenUnavailable(
+                    f"{self.provider}: TikTok refresh token missing or expired"
+                )
+            access, refresh, grant = self._exchange(
                 grant_type="refresh_token", refresh_token=token.refresh_token
             )
+            self._save(refresh, grant)
             return access
 
     def try_refresh(self) -> bool:
         self.access_token()
         return True
 
-    def _exchange(self, **form: str) -> tuple[str, TikTokGrant]:
+    def user_info(self, access_token: str) -> tuple[str, str | None]:
+        """Return the display name and, when the consent allows it, the username."""
+        for fields in ("open_id,display_name,username", "open_id,display_name"):
+            try:
+                response = self._client.get(
+                    "https://open.tiktokapis.com/v2/user/info/",
+                    params={"fields": fields},
+                    headers={"Authorization": f"Bearer {access_token}"},
+                    timeout=30,
+                    follow_redirects=False,
+                )
+                payload = response.json()
+            except (httpx.HTTPError, httpx.InvalidURL, httpx.StreamError, ValueError):
+                break
+            if not isinstance(payload, dict):
+                break
+            error = payload.get("error")
+            code = error.get("code") if isinstance(error, dict) else None
+            if code == "scope_not_authorized" and "username" in fields:
+                continue  # user.info.basic has no username; fall back to the name.
+            data = payload.get("data")
+            user = data.get("user") if isinstance(data, dict) else None
+            if code not in (None, "ok") or not isinstance(user, dict):
+                break
+            name, username = user.get("display_name"), user.get("username")
+            if not isinstance(name, str):
+                break
+            return name, username if isinstance(username, str) and username else None
+        raise TikTokTokenError(f"{self.provider}: TikTok user lookup failed")
+
+    def _check_account(self, access_token: str) -> None:
+        # ADR 027 decision 4: an extra account's consent must belong to its handle.
+        if self.handle is None:
+            return
+        name, username = self.user_info(access_token)
+        if username is not None and f"@{username}".lower() != self.handle.lower():
+            raise TikTokWrongAccount(
+                f"{self.provider}: the consent belongs to @{username}, not "
+                f"{self.handle}; log in as {self.handle} before giving consent"
+            )
+        self.display_name = name
+
+    def _save(self, refresh: str, grant: TikTokGrant) -> None:
+        # expires_at tracks refresh expiry. The access token is used only in this run.
+        self._store.save(self.provider, "", grant.refresh_expires_at, refresh)
+
+    def _exchange(self, **form: str) -> tuple[str, str, TikTokGrant]:
         try:
             response = self._client.post(
                 "https://open.tiktokapis.com/v2/oauth/token/",
@@ -109,7 +172,9 @@ class TikTokTokenManager:
             if not isinstance(payload, dict):
                 raise TypeError
             if payload.get("error") in ("invalid_grant", "revoked", "token_revoked"):
-                raise TikTokTokenUnavailable("TikTok consent revoked or invalid")
+                raise TikTokTokenUnavailable(
+                    f"{self.provider}: TikTok consent revoked or invalid"
+                )
             response.raise_for_status()
             if payload.get("error"):
                 raise ValueError
@@ -135,7 +200,7 @@ class TikTokTokenManager:
             OverflowError,
             TypeError,
         ):
-            raise TikTokTokenError("TikTok token exchange failed") from None
-        # expires_at tracks refresh expiry. The access token is used only in this run.
-        self._store.save(self.provider, "", expiry, refresh)
-        return access, TikTokGrant(open_id, scope, expiry)
+            raise TikTokTokenError(
+                f"{self.provider}: TikTok token exchange failed"
+            ) from None
+        return access, refresh, TikTokGrant(open_id, scope, expiry)

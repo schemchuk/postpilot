@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from functools import cache, partial
 from math import ceil
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -143,7 +144,21 @@ def _managers(
         )
     if settings.tiktok is not None:
         managers["tiktok"] = TikTokTokenManager(settings.tiktok, store, client, _now)
+        # ADR 027 decision 4: /renew and check-tokens reach every declared TikTok account.
+        for account in _load_projects().extra_accounts():
+            if account.network == "tiktok" and not is_paused(account.name):
+                managers[account.name] = TikTokTokenManager(
+                    settings.tiktok, store, client, _now, account.name, account.handle
+                )
     return managers
+
+
+def _load_projects() -> Projects:
+    try:
+        return Projects.load()
+    except ProjectsConfigError as error:
+        logger.warning("Project configuration invalid: %s", error)
+        return Projects()
 
 
 def _read_token(
@@ -632,11 +647,9 @@ def publish_reels(
                     f"Project {project.key} is disabled",
                 )
         youtube_tokens: dict[str, str | None] = {}
-        tiktok_token: str | None = None
-        tiktok_checked = False
+        tiktok_tokens: dict[str, str | None] = {}
 
         def read_token(provider: str) -> str | None:
-            nonlocal tiktok_token, tiktok_checked
             account = projects.account(provider)
             if account is not None and account.network == "youtube":
                 if provider not in youtube_tokens and settings.youtube is not None:
@@ -648,16 +661,16 @@ def publish_reels(
                     except YouTubeRefreshError as error:
                         logger.warning("%s", error)
                 return youtube_tokens.get(provider)
-            if provider == TikTokChannel.token_provider:
-                if not tiktok_checked and settings.tiktok is not None:
-                    tiktok_checked = True
+            if account is not None and account.network == "tiktok":
+                if provider not in tiktok_tokens and settings.tiktok is not None:
+                    tiktok_tokens[provider] = None
                     try:
-                        tiktok_token = TikTokTokenManager(
-                            settings.tiktok, store, client, _now
+                        tiktok_tokens[provider] = TikTokTokenManager(
+                            settings.tiktok, store, client, _now, provider
                         ).access_token()
                     except TikTokTokenError as error:
                         logger.warning("%s", error)
-                return tiktok_token
+                return tiktok_tokens.get(provider)
             token = store.get(provider)
             return token.access_token if token and token.expires_at > _now() else None
 
@@ -714,13 +727,22 @@ def publish_reels(
             and settings.youtube is not None
             and not is_paused(account.name)
         ]
-        tiktok = None
+        tiktoks: dict[str, TikTokChannel] = {}
         tiktok_settings = None
-        if settings.tiktok is not None and not is_paused(TikTokChannel.name):
-            tiktok = TikTokChannel(client, mode=settings.tiktok.mode, clock=_now)
-            if tiktok.mode == "direct":
+        if settings.tiktok is not None:
+            if settings.tiktok.mode == "direct":
                 tiktok_settings = TikTokSettingsStore(conn)
-            reel_channels.append(tiktok)
+            if not is_paused(TikTokChannel.name):
+                tiktoks["tiktok"] = TikTokChannel(
+                    client, mode=settings.tiktok.mode, clock=_now
+                )
+                reel_channels.append(tiktoks["tiktok"])
+            for account in projects.extra_accounts():
+                if account.network == "tiktok" and not is_paused(account.name):
+                    tiktoks[account.name] = TikTokChannel(
+                        client, account=account, mode=settings.tiktok.mode, clock=_now
+                    )
+                    account_channels.append(tiktoks[account.name])
         permalinks = {
             channel.name: channel.permalink
             for channel in (*reel_channels, *account_channels)
@@ -735,17 +757,25 @@ def publish_reels(
                         publication.channel == name
                         and publication.remote_id is not None
                     ):
-                        if tiktok is not None and name == tiktok.name:
+                        if (tiktok := tiktoks.get(name)) is not None:
+                            # ADR 027 decision 5: result lines name the account handle.
+                            label = (
+                                f"{name} ({tiktok.handle})" if tiktok.handle else name
+                            )
                             caption = tiktok.caption(publication.remote_id)
                             if caption is None:
-                                alert(notify, "tiktok: posted")
-                            elif tiktok.mode == "direct":
+                                alert(notify, f"{label}: posted")
+                            else:
+                                # The tiktok channel keeps its notice unchanged.
+                                options: dict[str, Any] = (
+                                    {} if label == "tiktok" else {"channel": label}
+                                )
+                                if tiktok.mode == "direct":
+                                    options["fallback"] = True
                                 alert(
-                                    partial(notifier.send_tiktok_draft, fallback=True),
+                                    partial(notifier.send_tiktok_draft, **options),
                                     caption,
                                 )
-                            else:
-                                alert(notifier.send_tiktok_draft, caption)
                         else:
                             link = permalinks[name](publication.remote_id)
                             alert(notify, f"{name}: published {link}")
@@ -780,9 +810,9 @@ def publish_reels(
                     assets,
                     caption_limit=2200 if channel.name == _INSTAGRAM_TARGET else None,
                     use_release_video=network_of(channel.name) in {"youtube", "tiktok"},
-                    tiktok_choice=tiktok_settings.get
+                    tiktok_choice=partial(tiktok_settings.get, channel=channel.name)
                     if tiktok_settings is not None
-                    and channel.name == TikTokChannel.name
+                    and network_of(channel.name) == "tiktok"
                     else None,
                 )
                 for channel in (*reel_channels, *account_channels)
@@ -910,6 +940,7 @@ def check_tokens(settings: Settings, conn: Connection[TupleRow]) -> None:
             managers.values(), notifier.send_alert, state, now
         )
         for provider, status in report.statuses.items():
+            # A declared extra account without a token holds its projects: prompt for it.
             if provider == "tiktok" and status == "missing":
                 continue
             if status in {"expiring", "expired", "refresh_failed", "missing"}:
@@ -1484,19 +1515,38 @@ def youtube_import_token(
     print(f"{account}: token for {handle} imported")
 
 
-def tiktok_import_token(settings: Settings, conn: Connection[TupleRow]) -> None:
+def tiktok_import_token(
+    settings: Settings, conn: Connection[TupleRow], *, account: str | None = None
+) -> None:
     config = settings.tiktok
     if config is None or not config.refresh_token:
         raise ConfigError(
             "TikTok client credentials and refresh token are required for TIKTOK_ENV"
         )
+    provider, handle = "tiktok", None
+    if account is not None:
+        # ADR 027 decision 4: an extra account's consent must belong to its handle.
+        declared = next(
+            (
+                entry
+                for entry in Projects.load().extra_accounts()
+                if entry.name == account and entry.network == "tiktok"
+            ),
+            None,
+        )
+        if declared is None or declared.handle is None:
+            raise ConfigError(
+                f"{account} is not a TikTok account in config/projects.toml"
+            )
+        provider, handle = account, declared.handle
     store = TokenStore(conn, TokenCipher(settings.token_encryption_key))
     with httpx.Client() as client:
-        grant = TikTokTokenManager(config, store, client, _now).import_token(
-            config.refresh_token
-        )
+        manager = TikTokTokenManager(config, store, client, _now, provider, handle)
+        grant = manager.import_token(config.refresh_token)
+    prefix = "" if account is None else f"{account}: "
+    name = "" if manager.display_name is None else f", name={manager.display_name}"
     print(
-        f"open_id={grant.open_id}, scope={grant.scope}, "
+        f"{prefix}open_id={grant.open_id}{name}, scope={grant.scope}, "
         f"refresh expiry={grant.refresh_expires_at.date().isoformat()}"
     )
 

@@ -8,11 +8,15 @@ from postpilot.core.tiktok import TikTokChoice, TikTokSelection, TikTokToggle
 
 
 class TikTokSettingsStore:
+    """TikTok choices per (item, channel), one row per TikTok account (ADR 027 decision 5)."""
+
     def __init__(self, conn: Connection[TupleRow]) -> None:
         self.conn = conn
 
-    def get(self, item_id: UUID, by: datetime | None = None) -> TikTokChoice | None:
-        state = self.get_partial(item_id, by)
+    def get(
+        self, item_id: UUID, by: datetime | None = None, *, channel: str = "tiktok"
+    ) -> TikTokChoice | None:
+        state = self.get_partial(item_id, by, channel=channel)
         if state.privacy_level is None:
             return None
         return TikTokChoice(
@@ -22,26 +26,43 @@ class TikTokSettingsStore:
             state.allow_stitch,
         )
 
-    def get_partial(self, item_id: UUID, by: datetime | None = None) -> TikTokSelection:
+    def get_partial(
+        self, item_id: UUID, by: datetime | None = None, *, channel: str = "tiktok"
+    ) -> TikTokSelection:
         with self.conn.transaction():
             row = self.conn.execute(
                 """
                 SELECT privacy_level, allow_comment, allow_duet, allow_stitch
                 FROM tiktok_settings
-                WHERE item_id = %s AND (%s::timestamptz IS NULL OR chosen_at <= %s)
+                WHERE item_id = %s AND channel = %s
+                    AND (%s::timestamptz IS NULL OR chosen_at <= %s)
                 """,
-                (item_id, by, by),
+                (item_id, channel, by, by),
             ).fetchone()
         return TikTokSelection(*row) if row else TikTokSelection()
 
-    def set_privacy(self, item_id: UUID, privacy: str, at: datetime) -> None:
-        self._change(item_id, "privacy_level", privacy, at)
+    def set_privacy(
+        self, item_id: UUID, privacy: str, at: datetime, *, channel: str = "tiktok"
+    ) -> None:
+        self._change(item_id, channel, "privacy_level", privacy, at)
 
-    def flip_toggle(self, item_id: UUID, toggle: TikTokToggle, at: datetime) -> None:
-        self._change(item_id, f"allow_{toggle}", None, at)
+    def flip_toggle(
+        self,
+        item_id: UUID,
+        toggle: TikTokToggle,
+        at: datetime,
+        *,
+        channel: str = "tiktok",
+    ) -> None:
+        self._change(item_id, channel, f"allow_{toggle}", None, at)
 
     def _change(
-        self, item_id: UUID, column: str, privacy: str | None, at: datetime
+        self,
+        item_id: UUID,
+        channel: str,
+        column: str,
+        privacy: str | None,
+        at: datetime,
     ) -> None:
         field = sql.Identifier(column)
         value = (
@@ -52,22 +73,25 @@ class TikTokSettingsStore:
         with self.conn.transaction():
             self.conn.execute(
                 sql.SQL("""
-                INSERT INTO tiktok_settings (item_id, {field}, chosen_at)
-                VALUES (%s, %s, %s)
-                ON CONFLICT (item_id) DO UPDATE SET
+                INSERT INTO tiktok_settings (item_id, channel, {field}, chosen_at)
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (item_id, channel) DO UPDATE SET
                     {field} = {value}, chosen_at = EXCLUDED.chosen_at
                 """).format(field=field, value=value),
-                (item_id, privacy if privacy is not None else True, at),
+                (item_id, channel, privacy if privacy is not None else True, at),
             )
 
-    def save(self, item_id: UUID, choice: TikTokChoice) -> None:
+    def save(
+        self, item_id: UUID, choice: TikTokChoice, *, channel: str = "tiktok"
+    ) -> None:
         with self.conn.transaction():
             self.conn.execute(
                 """
                 INSERT INTO tiktok_settings
-                    (item_id, privacy_level, allow_comment, allow_duet, allow_stitch)
-                VALUES (%s, %s, %s, %s, %s)
-                ON CONFLICT (item_id) DO UPDATE SET
+                    (item_id, channel, privacy_level, allow_comment, allow_duet,
+                     allow_stitch)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                ON CONFLICT (item_id, channel) DO UPDATE SET
                     privacy_level = EXCLUDED.privacy_level,
                     allow_comment = EXCLUDED.allow_comment,
                     allow_duet = EXCLUDED.allow_duet,
@@ -76,6 +100,7 @@ class TikTokSettingsStore:
                 """,
                 (
                     item_id,
+                    channel,
                     choice.privacy_level,
                     choice.allow_comment,
                     choice.allow_duet,

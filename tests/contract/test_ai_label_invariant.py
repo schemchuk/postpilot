@@ -102,6 +102,14 @@ DIRECT = Payload(
 # ADR 026 delivers the inbox caption through Telegram. Inbox init only accepts upload data.
 DRAFT = Payload("/sendMessage", "text", target="draft")
 FALLBACK = Payload("/sendMessage", "text", target="fallback")
+# ADR 027 decision 2: an extra TikTok account brings its own label line too.
+TIKTOK_ACCOUNT = Account(
+    "tiktok-plitkivtsi", "tiktok", "@plitkivtsi", ai_label=ACCOUNT_LABEL
+)
+DIRECT_ACCOUNT = Payload(
+    "/publish/video/init/", "post_info.title", "post_info.is_aigc", "direct-account"
+)
+DRAFT_ACCOUNT = Payload("/sendMessage", "text", target="draft-account")
 
 
 @dataclass(frozen=True)
@@ -155,6 +163,8 @@ CASES = (
     Case(FactoryReelsChannel, "reel", YOUTUBE, AI_VIDEO_CAPTION_LABEL),
     Case(FactoryReelsChannel, "reel", YOUTUBE_ACCOUNT, ACCOUNT_LABEL),
     Case(FactoryReelsChannel, "reel", DRAFT, AI_VIDEO_CAPTION_LABEL),
+    Case(FactoryReelsChannel, "reel", DRAFT_ACCOUNT, ACCOUNT_LABEL),
+    Case(FactoryReelsChannel, "reel", DIRECT_ACCOUNT, ACCOUNT_LABEL),
     Case(FactoryReelsChannel, "reel", DIRECT, AI_VIDEO_CAPTION_LABEL),
     Case(FactoryReelsChannel, "reel", FALLBACK, AI_VIDEO_CAPTION_LABEL),
 )
@@ -345,6 +355,9 @@ def reel_destination(target, client):
         return YouTubeChannel(client, clock=lambda: NOW)
     if target == "youtube-account":
         return YouTubeChannel(client, account=ACCOUNT, clock=lambda: NOW)
+    if target in {"draft-account", "direct-account"}:
+        mode = "draft" if target == "draft-account" else "direct"
+        return TikTokChannel(client, account=TIKTOK_ACCOUNT, mode=mode)
     assert target in {"draft", "direct", "fallback"}
     return TikTokChannel(client, mode="draft" if target == "draft" else "direct")
 
@@ -450,7 +463,9 @@ def publish_case(case, ai, client, monkeypatch):
     # The reel consumers receive a ReelVideo from these production entry points.
     # Use the same wrappers for consumer rows and wrapper rows so removing a label
     # upstream is observable in the captured downstream request.
-    choice = TikTokChoice("SELF_ONLY") if target == "direct" else None
+    choice = (
+        TikTokChoice("SELF_ONLY") if target in {"direct", "direct-account"} else None
+    )
     telegram = TelegramApi(TOKEN, client=client)
     if case.kind == "own":
         video = OwnVideo(uuid4(), item.id, 1, "file", 20, ai, "description", "ready")
@@ -474,14 +489,22 @@ def publish_case(case, ai, client, monkeypatch):
             project_assets(item, case.kind, ai, VIDEO),
             caption_limit=2200 if target == "instagram" else None,
             use_release_video=target
-            in {"youtube", "youtube-account", "direct", "draft", "fallback"},
+            in {
+                "youtube",
+                "youtube-account",
+                "direct",
+                "draft",
+                "fallback",
+                "direct-account",
+                "draft-account",
+            },
             tiktok_choice=(lambda *_: choice)
-            if target in {"direct", "fallback"}
+            if target in {"direct", "fallback", "direct-account"}
             else None,
         )
     remote_id = channel.publish_with_ref(item, variants, **ref_args)
     assert remote_id
-    if target in {"draft", "fallback"}:
+    if target in {"draft", "fallback", "draft-account"}:
         Notifier(telegram, 1).send_tiktok_draft(
             destination.caption(remote_id),
             fallback=target == "fallback",

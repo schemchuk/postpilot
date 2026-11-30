@@ -34,9 +34,9 @@ def _check_token(
 ) -> tuple[TokenStatus, str | None]:
     remaining = manager.days_left(now)
     if remaining is None:
-        return "missing", None if isinstance(
-            manager, TikTokTokenManager
-        ) else "token missing"
+        # Volodymyr's own TikTok is optional; a declared extra account is not.
+        optional = isinstance(manager, TikTokTokenManager) and manager.handle is None
+        return "missing", None if optional else "token missing"
     if remaining <= 0:
         return "expired", "token expired, items will be held"
 
@@ -79,7 +79,9 @@ def check_tokens(
         provider = manager.provider
         statuses[provider] = status
         if alert is not None:
-            message = f"{provider}: {alert}"
+            handle = manager.handle if isinstance(manager, TikTokTokenManager) else None
+            name = f"{provider} ({handle})" if handle else provider
+            message = f"{name}: {alert}"
             try:
                 state.send_token_alert_once(
                     provider, now.date(), partial(notifier_send, message)
@@ -97,4 +99,8 @@ def issue_renewal_prompt(
     now: datetime,
 ) -> None:
     state = make_state(secret_key, manager.provider, now, store=state_store)
-    notifier.send_renewal_prompt(manager.provider, manager.renewal_url(state))
+    notifier.send_renewal_prompt(
+        manager.provider,
+        manager.renewal_url(state),
+        label=manager.label if isinstance(manager, TikTokTokenManager) else None,
+    )

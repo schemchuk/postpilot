@@ -14,6 +14,8 @@ from postpilot.channels.base import (
 )
 from postpilot.core.limits import REELS_MAX_DURATION
 from postpilot.core.tiktok import TikTokMode
+from postpilot.projects import IMPLICIT_ACCOUNTS, Account
+from postpilot.video.label import account_caption
 from postpilot.video.reel import ReelVideo
 from postpilot.video.tiktok import TikTokAPIError, TikTokClient, UploadPlan
 
@@ -28,6 +30,7 @@ _HELD_CODES = {
 _UPLOAD_LIFETIME = timedelta(hours=1)
 _PROCESSING_POLLS = 6
 _PROCESSING_INTERVAL = 10
+_DEFAULT_ACCOUNT = IMPLICIT_ACCOUNTS[1]
 
 
 class TikTokChannel:
@@ -38,10 +41,18 @@ class TikTokChannel:
         self,
         client: httpx.Client,
         *,
+        account: Account = _DEFAULT_ACCOUNT,
         mode: TikTokMode = "draft",
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
+        if account.network != "tiktok":
+            raise ValueError(f"{account.name} is not a TikTok account")
+        # ADR 027 decision 1: the account name is the channel and the token provider.
+        self.name = account.name
+        self.token_provider = account.name
+        self.handle = account.handle
+        self._account = account
         self._client = client
         self.mode = mode
         self._sleep = sleep
@@ -70,6 +81,12 @@ class TikTokChannel:
             raise ChannelHeld
         api = TikTokClient(self._client, token)
         choice = reel.tiktok
+        try:
+            caption = account_caption(
+                reel.caption, reel.ai_generated, self._account.ai_label
+            )
+        except ValueError:
+            raise ChannelError("An AI-generated video label is required") from None
         inbox = self.mode == "draft" or (choice is None and reel.inbox_fallback)
         try:
             if ref is not None:
@@ -77,10 +94,10 @@ class TikTokChannel:
                 status = api.status(ref)
                 if status.status == _COMPLETE:
                     if inbox:
-                        self._captions[ref] = reel.caption
+                        self._captions[ref] = caption
                     return ref
                 if status.status == _INBOX and inbox:
-                    self._captions[ref] = reel.caption
+                    self._captions[ref] = caption
                     return ref
                 expired = (
                     status.status in _PROCESSING
@@ -93,7 +110,7 @@ class TikTokChannel:
             if not inbox:
                 if choice is None:
                     raise ChannelSkipped("no TikTok privacy choice")
-                if len(reel.caption) > 2200:
+                if len(caption) > 2200:
                     raise ChannelSkipped(
                         "caption exceeds TikTok's 2200-character limit"
                     )
@@ -105,7 +122,7 @@ class TikTokChannel:
                     )
                 reel.validate("TikTok", creator.max_video_post_duration_sec)
                 post_info = {
-                    "title": reel.caption,
+                    "title": caption,
                     "is_aigc": reel.ai_generated,
                     "video_cover_timestamp_ms": 0,
                     "brand_content_toggle": False,
@@ -135,7 +152,7 @@ class TikTokChannel:
                 status = api.status(upload.publish_id)
                 if status.status == _COMPLETE or (inbox and status.status == _INBOX):
                     if inbox:
-                        self._captions[upload.publish_id] = reel.caption
+                        self._captions[upload.publish_id] = caption
                     return upload.publish_id
                 if status.status == "FAILED":
                     reason = status.fail_reason or ""
