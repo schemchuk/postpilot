@@ -1,0 +1,195 @@
+from pathlib import Path
+
+import pytest
+
+from postpilot.projects import (
+    IMPLICIT_ACCOUNTS,
+    Account,
+    Projects,
+    ProjectsConfigError,
+    network_of,
+    widenings,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+YOUTUBE = """\
+[accounts.youtube-plitkivtsi]
+network = "youtube"
+handle = "@plitkivtsi"
+default_title = "Плітківці · {date}"
+category = 23
+ai_label = "Відео створено ШІ / AI-generated video"
+"""
+TIKTOK = """\
+[accounts.tiktok-plitkivtsi]
+network = "tiktok"
+handle = "@plitkivtsi"
+"""
+PROJECT = """\
+[projects.hivewood]
+repo = "owner/hivewood"
+kinds = ["reel"]
+channels = ["youtube-plitkivtsi", "tiktok-plitkivtsi"]
+"""
+
+
+def load(tmp_path, text):
+    path = tmp_path / "projects.toml"
+    path.write_text(text)
+    return Projects.load(path)
+
+
+def test_accounts_and_project_channels(tmp_path):
+    projects = load(tmp_path, YOUTUBE + TIKTOK + PROJECT)
+    assert projects.account("youtube-plitkivtsi") == Account(
+        "youtube-plitkivtsi",
+        "youtube",
+        "@plitkivtsi",
+        "Плітківці · {date}",
+        23,
+        "Відео створено ШІ / AI-generated video",
+    )
+    assert projects.account("tiktok-plitkivtsi") == Account(
+        "tiktok-plitkivtsi", "tiktok", "@plitkivtsi"
+    )
+    assert projects.get("hivewood").channels == (
+        "youtube-plitkivtsi",
+        "tiktok-plitkivtsi",
+    )
+    assert projects.channel_names("youtube-plitkivtsi") == ("youtube-plitkivtsi",)
+    assert projects.channel_names("instagram") == ("instagram-reels",)
+    assert projects.channel_names("unknown") == ()
+    assert [a.name for a in projects.accounts("youtube")] == [
+        "youtube",
+        "youtube-plitkivtsi",
+    ]
+    assert [a.name for a in projects.extra_accounts()] == [
+        "youtube-plitkivtsi",
+        "tiktok-plitkivtsi",
+    ]
+
+
+def test_implicit_accounts_keep_todays_values():
+    projects = Projects()
+    assert projects.accounts() == IMPLICIT_ACCOUNTS
+    youtube = projects.account("youtube")
+    assert youtube.default_title == "Volodymyr Shemchuk · {date}"
+    assert youtube.category == 28
+    assert youtube.ai_label is None
+    assert projects.account("tiktok") == Account("tiktok", "tiktok")
+    assert projects.extra_accounts() == ()
+
+
+def test_repo_config_loads_unchanged():
+    projects = Projects.load(ROOT / "config/projects.toml")
+    assert projects.extra_accounts() == ()
+    assert projects.get("beekeeper").channels == (
+        "linkedin-de",
+        "threads",
+        "instagram",
+        "facebook",
+        "youtube",
+        "tiktok",
+    )
+
+
+@pytest.mark.parametrize(
+    ("channel", "network"),
+    [
+        ("youtube", "youtube"),
+        ("youtube-plitkivtsi", "youtube"),
+        ("tiktok-a", "tiktok"),
+        ("tiktok", "tiktok"),
+        ("linkedin-de", "linkedin-de"),
+        ("instagram-reels", "instagram-reels"),
+        ("threads", "threads"),
+    ],
+)
+def test_network_of(channel, network):
+    assert network_of(channel) == network
+
+
+@pytest.mark.parametrize(
+    ("text", "match"),
+    [
+        (
+            YOUTUBE.replace("youtube-plitkivtsi]", "youtube]"),
+            r"accounts\.youtube\.key:",
+        ),
+        (YOUTUBE.replace("youtube-plitkivtsi]", "youtube-Bad]"), r"\.key:"),
+        (YOUTUBE.replace("youtube-plitkivtsi]", "insta-x]"), r"\.key:"),
+        (
+            YOUTUBE.replace('network = "youtube"', 'network = "tiktok"'),
+            r"\.network: key",
+        ),
+        (YOUTUBE.replace('network = "youtube"', 'network = "vimeo"'), r"\.network:"),
+        (YOUTUBE.replace('handle = "@plitkivtsi"\n', ""), r"\.handle:"),
+        (YOUTUBE.replace('"@plitkivtsi"', '"plitkivtsi"'), r"\.handle:"),
+        (YOUTUBE.replace("category = 23", "category = 0"), r"\.category:"),
+        (YOUTUBE.replace("category = 23", 'category = "23"'), r"\.category:"),
+        (YOUTUBE.replace("category = 23", "category = true"), r"\.category:"),
+        (YOUTUBE.replace(" · {date}", ""), r"\.default_title: expected \{date\}"),
+        (YOUTUBE.replace("Плітківці", "<b>"), r"\.default_title:"),
+        (YOUTUBE.replace("Плітківці", "x" * 90), r"\.default_title:"),
+        (
+            YOUTUBE.replace('"Відео створено ШІ / AI-generated video"', '"  "'),
+            r"\.ai_label:",
+        ),
+        (
+            YOUTUBE.replace('"Відео створено ШІ / AI-generated video"', '"a\\nb"'),
+            r"\.ai_label:",
+        ),
+        (YOUTUBE + "extra = 1\n", r"\.extra: unknown"),
+        (TIKTOK + "category = 23\n", r"\.category: unknown"),
+        (TIKTOK + 'default_title = "x {date}"\n', r"\.default_title: unknown"),
+        (
+            YOUTUBE + YOUTUBE.replace("youtube-plitkivtsi", "youtube-two"),
+            r"youtube-two\.handle: duplicate",
+        ),
+        ("accounts = 1\n", "accounts must be a table"),
+        ("[account.x]\n", "account: unknown section"),
+        (YOUTUBE + PROJECT, r"projects\.hivewood\.channels:"),
+    ],
+)
+def test_invalid_accounts(tmp_path, text, match):
+    with pytest.raises(ProjectsConfigError, match=match):
+        load(tmp_path, text)
+
+
+def test_same_handle_on_two_networks_is_allowed(tmp_path):
+    projects = load(tmp_path, YOUTUBE + TIKTOK)
+    assert len(projects.extra_accounts()) == 2
+
+
+def test_paused_account_channel_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "postpilot.projects.is_paused", lambda name: name == "tiktok-plitkivtsi"
+    )
+    with pytest.raises(ProjectsConfigError, match=r"projects\.hivewood\.channels:"):
+        load(tmp_path, YOUTUBE + TIKTOK + PROJECT)
+
+
+ACCOUNT = Account("youtube-plitkivtsi", "youtube", "@plitkivtsi")
+
+
+@pytest.mark.parametrize(
+    ("base", "head", "changes"),
+    [
+        ((), (ACCOUNT,), ["accounts.youtube-plitkivtsi: new account"]),
+        (
+            (ACCOUNT,),
+            (Account(ACCOUNT.name, "youtube", "@other"),),
+            ["accounts.youtube-plitkivtsi.handle: @plitkivtsi -> @other"],
+        ),
+        ((ACCOUNT,), (Account(ACCOUNT.name, "youtube", "@PLITKIVTSI"),), []),
+        (
+            (ACCOUNT,),
+            (Account(ACCOUNT.name, "youtube", "@plitkivtsi", "x {date}", 1, "AI"),),
+            [],
+        ),
+        ((ACCOUNT,), (), []),
+        ((ACCOUNT,), (ACCOUNT,), []),
+    ],
+)
+def test_account_widenings(base, head, changes):
+    assert widenings(Projects((), base), Projects((), head)) == changes

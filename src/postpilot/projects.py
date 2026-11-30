@@ -23,8 +23,39 @@ CHANNEL_NAMES = {
 }
 
 
+ACCOUNT_NETWORKS = ("youtube", "tiktok")
+ACCOUNT_KEY = re.compile(r"(youtube|tiktok)-[a-z0-9][a-z0-9-]{0,29}")
+HANDLE = re.compile(r"@[A-Za-z0-9._]{1,30}")
+DATE_PLACEHOLDER = "{date}"
+
+
 class ProjectsConfigError(ValueError):
     pass
+
+
+@dataclass(frozen=True)
+class Account:
+    """One account of a network; its name is the channel and token provider (ADR 027)."""
+
+    name: str
+    network: str
+    handle: str | None = None
+    default_title: str | None = None
+    category: int | None = None
+    ai_label: str | None = None
+
+
+# Volodymyr's own accounts keep today's names and values (ADR 026, ADR 027 decision 2).
+IMPLICIT_ACCOUNTS = (
+    Account("youtube", "youtube", None, "Volodymyr Shemchuk · {date}", 28),
+    Account("tiktok", "tiktok"),
+)
+
+
+def network_of(channel: str) -> str:
+    """Return the network of an account channel, or the channel name itself."""
+    prefix = channel.partition("-")[0]
+    return prefix if prefix in ACCOUNT_NETWORKS else channel
 
 
 @dataclass(frozen=True)
@@ -39,9 +70,39 @@ class Project:
 
 
 class Projects:
-    def __init__(self, projects: tuple[Project, ...] = ()) -> None:
+    def __init__(
+        self, projects: tuple[Project, ...] = (), accounts: tuple[Account, ...] = ()
+    ) -> None:
         self._projects = {project.key: project for project in projects}
         self._repos = {project.repo.lower(): project for project in projects}
+        self._accounts = {
+            account.name: account for account in (*IMPLICIT_ACCOUNTS, *accounts)
+        }
+
+    def account(self, name: str) -> Account | None:
+        return self._accounts.get(name)
+
+    def accounts(self, network: str | None = None) -> tuple[Account, ...]:
+        """Implicit and declared accounts, optionally of one network."""
+        return tuple(
+            account
+            for account in self._accounts.values()
+            if network is None or account.network == network
+        )
+
+    def extra_accounts(self) -> tuple[Account, ...]:
+        implicit = {account.name for account in IMPLICIT_ACCOUNTS}
+        return tuple(
+            account
+            for account in self._accounts.values()
+            if account.name not in implicit
+        )
+
+    def channel_names(self, logical: str) -> tuple[str, ...]:
+        """Internal channel names of a project channel."""
+        if logical in CHANNEL_NAMES:
+            return CHANNEL_NAMES[logical]
+        return (logical,) if logical in self._accounts else ()
 
     def get(self, key: str) -> Project | None:
         return self._projects.get(key)
@@ -68,24 +129,51 @@ class Projects:
                 config = tomllib.load(file)
         except (OSError, ValueError) as error:
             raise ProjectsConfigError(f"{path}: {error}") from error
+        for section in config.keys() - {"projects", "accounts"}:
+            raise ProjectsConfigError(f"{section}: unknown section")
+        account_entries = config.get("accounts", {})
+        if not isinstance(account_entries, dict):
+            raise ProjectsConfigError("accounts must be a table")
+        accounts: list[Account] = []
+        handles: set[tuple[str, str]] = set()
+        for key, fields in account_entries.items():
+            account = _parse_account(key, fields)
+            handle = (account.network, (account.handle or "").lower())
+            if handle in handles:
+                raise ProjectsConfigError(f"accounts.{key}.handle: duplicate handle")
+            handles.add(handle)
+            accounts.append(account)
         entries = config.get("projects", {})
         if not isinstance(entries, dict):
             raise ProjectsConfigError("projects must be a table")
+        account_channels = frozenset(
+            account.name for account in accounts if not is_paused(account.name)
+        )
         projects: list[Project] = []
         repos: set[str] = set()
         for key, fields in entries.items():
-            project = _parse_project(key, fields)
+            project = _parse_project(key, fields, account_channels)
             repo = project.repo.lower()
             if repo in repos:
                 raise ProjectsConfigError(f"projects.{key}.repo: duplicate repository")
             repos.add(repo)
             projects.append(project)
-        return cls(tuple(projects))
+        return cls(tuple(projects), tuple(accounts))
 
 
 def widenings(base: Projects, head: Projects) -> list[str]:
-    """Describe policy widenings in project key and field order."""
+    """Describe policy widenings: accounts by name, then projects by key and field."""
     changes: list[str] = []
+    for account in sorted(head.extra_accounts(), key=lambda entry: entry.name):
+        previous_account = base.account(account.name)
+        prefix = f"accounts.{account.name}"
+        if previous_account is None:
+            changes.append(f"{prefix}: new account")
+            continue
+        for field in ("network", "handle"):
+            old, new = getattr(previous_account, field), getattr(account, field)
+            if (old or "").lower() != (new or "").lower():
+                changes.append(f"{prefix}.{field}: {old} -> {new}")
     for project in sorted(head, key=lambda entry: entry.key):
         previous = base.get(project.key)
         prefix = f"projects.{project.key}"
@@ -113,7 +201,55 @@ def widenings(base: Projects, head: Projects) -> list[str]:
     return changes
 
 
-def _parse_project(key: str, fields: object) -> Project:
+def _parse_account(key: str, fields: object) -> Account:
+    def error(field: str, message: str) -> ProjectsConfigError:
+        return ProjectsConfigError(f"accounts.{key}.{field}: {message}")
+
+    if not ACCOUNT_KEY.fullmatch(key):
+        raise error("key", "expected <network>-<account>, network youtube or tiktok")
+    if not isinstance(fields, dict):
+        raise error("entry", "expected a table")
+    network = fields.get("network")
+    if network not in ACCOUNT_NETWORKS:
+        raise error("network", f"expected one of {list(ACCOUNT_NETWORKS)}")
+    if network != network_of(key):
+        raise error("network", f"key must start with {network}-")
+    allowed = {"network", "handle", "ai_label"}
+    if network == "youtube":
+        allowed |= {"default_title", "category"}
+    for field in sorted(fields.keys() - allowed):
+        raise error(field, "unknown field")
+    handle = fields.get("handle")
+    if not isinstance(handle, str) or not HANDLE.fullmatch(handle):
+        raise error("handle", "expected @ and up to 30 letters, digits, dots or _")
+
+    def text(field: str, limit: int) -> str | None:
+        value = fields.get(field)
+        if value is None:
+            return None
+        if (
+            not isinstance(value, str)
+            or not value.strip()
+            or len(value.replace(DATE_PLACEHOLDER, "00.00.0000")) > limit
+            or any(char in value for char in "<>\r\n")
+        ):
+            raise error(
+                field, f"expected one line of at most {limit} characters without < >"
+            )
+        return value
+
+    default_title = text("default_title", 100)
+    if default_title is not None and DATE_PLACEHOLDER not in default_title:
+        raise error("default_title", f"expected {DATE_PLACEHOLDER} in the title")
+    category = fields.get("category")
+    if category is not None and (type(category) is not int or not 1 <= category <= 44):
+        raise error("category", "expected a YouTube category id from 1 to 44")
+    return Account(key, network, handle, default_title, category, text("ai_label", 100))
+
+
+def _parse_project(
+    key: str, fields: object, account_channels: frozenset[str] = frozenset()
+) -> Project:
     def error(field: str, message: str) -> ProjectsConfigError:
         return ProjectsConfigError(f"projects.{key}.{field}: {message}")
 
@@ -161,7 +297,8 @@ def _parse_project(key: str, fields: object) -> Project:
             logical
             for logical, names in CHANNEL_NAMES.items()
             if names and not any(map(is_paused, names))
-        },
+        }
+        | account_channels,
     )
     approval = fields.get("approval", "tap")
     if approval not in ("auto", "tap"):
