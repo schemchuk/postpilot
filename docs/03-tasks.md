@@ -384,7 +384,7 @@ re-exports it). Publication table and the intake "publishing has started" check 
 the intake notice title line and Telegram labels stay for T32d. 429 and rate-limit reasons also hold every
 YouTube account for the run (same quota project).
 
-**T32c** (DONE 2026-11-30, PR pending) TikTok per account (ADR 027 decisions 4-6). Owner Claude, reviewer Claude (self-review; Codex only if Volodymyr names it).
+**T32c** (DONE 2026-11-30, PR #84) TikTok per account (ADR 027 decisions 4-6). Owner Claude, reviewer Claude (self-review; Codex only if Volodymyr names it).
 ADRs: 027 (4: token per account, rotation per account, `/renew` names the account, signed state carries the
 provider, import checks `user/info`; 5: AI label per account, creator info and per-item settings per (item,
 channel), `TIKTOK_MODE` global); 026 (decision 5).
