@@ -18,10 +18,13 @@ _OFFSET = re.compile(r"(?:Z|[+-](?:[01][0-9]|2[0-3])(?::?[0-5][0-9])?)$")
 _LIMITS = {
     "manifest.json": 16_000,
     "video.mp4": 100_000_000,
+    "video_ua.mp4": 100_000_000,
     "image.png": 8_000_000,
     "image.jpg": 8_000_000,
     "cover.png": 10_000_000,
+    "cover_ua.png": 10_000_000,
     "post_de.txt": 4 * LINKEDIN_TEXT_LIMIT,
+    "post_ua.txt": 4 * 2200,
     "post_threads.txt": 4 * 500,
     "title_de.txt": 16_000,
 }

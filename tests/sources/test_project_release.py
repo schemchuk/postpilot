@@ -23,7 +23,11 @@ from postpilot.sources.release_assets import (
     ProjectRelease,
     Rejected,
 )
-from postpilot.video.label import AI_IMAGE_CAPTION_LABEL, AI_VIDEO_CAPTION_LABEL
+from postpilot.video.label import (
+    AI_IMAGE_CAPTION_LABEL,
+    AI_VIDEO_CAPTION_LABEL,
+    AI_VIDEO_CAPTION_LABEL_UA,
+)
 from postpilot.video.tiktok import CreatorInfo
 
 NOW = datetime(2026, 11, 27, 8, tzinfo=UTC)
@@ -38,6 +42,10 @@ MANIFEST = {
     "release_at": NOW.isoformat(),
     "ai": True,
 }
+
+
+UA_FILES = {"video_ua.mp4": b"video-ua", "post_ua.txt": "Точний текст.".encode()}
+UA_LABEL = "\n\n" + AI_VIDEO_CAPTION_LABEL_UA
 
 
 def release_files(manifest=None):
@@ -265,6 +273,8 @@ def test_reel_caption_limit_uses_effective_channels(
     manifest = MANIFEST if selected is None else MANIFEST | {"channels": selected}
     raw = b"x" * (limit - len(VIDEO_LABEL))
     files = release_files(manifest) | {"post_de.txt": raw}
+    if platform == "Instagram":
+        files |= UA_FILES  # ADR 028: Instagram stays only with the Ukrainian pair.
     reel, _ = load(files, project)
     assert reel.post_de.encode() == raw
     files["post_de.txt"] += b"x"
@@ -1013,3 +1023,148 @@ def test_auto_image_post_sends_notice_with_photo_and_no_approval_buttons():
     chat_id, notice = api.send_message.call_args.args
     assert chat_id == 7 and "Image: yes" in notice
     store.set_preview_message.assert_not_called()
+
+
+META_PROJECT = replace(
+    PROJECT, channels=("facebook", "instagram", "linkedin-de", "threads")
+)
+
+
+def test_ua_pair_is_taken_in_for_meta_channels():
+    files = release_files() | UA_FILES | {"cover_ua.png": PNG + b"ua"}
+    reel, _ = load(files, META_PROJECT)
+    assert reel.post_ua == "Точний текст."
+    assert reel.channels is None
+    assert not reel.meta_skipped
+    for name in ("video_ua.mp4", "post_ua.txt", "cover_ua.png"):
+        assert reel.assets[name]["sha256"] == sha256(files[name]).hexdigest()
+    assert "Facebook, Instagram: Ukrainian video and caption." in _notice(
+        META_PROJECT, reel, "new"
+    )
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"video_ua.mp4": b"video-ua"},
+        {"post_ua.txt": b"text"},
+        {"cover_ua.png": PNG},
+        {"cover_ua.png": PNG, "post_ua.txt": b"text"},
+    ],
+)
+def test_ua_file_without_its_pair_rejects(extra):
+    with pytest.raises(Rejected, match="both video_ua.mp4 and post_ua.txt"):
+        load(release_files() | extra, META_PROJECT)
+
+
+def test_without_ua_drops_only_meta_channels():
+    reel, _ = load(release_files(), META_PROJECT)
+    assert reel.channels == ("linkedin-de", "threads")
+    assert reel.post_ua is None
+    assert "Facebook, Instagram skipped: no video_ua.mp4 + post_ua.txt" in _notice(
+        META_PROJECT, reel, "new"
+    )
+
+
+def test_without_ua_keeps_manifest_channels_minus_meta():
+    manifest = MANIFEST | {"channels": ["instagram", "threads"]}
+    reel, _ = load(release_files(manifest), META_PROJECT)
+    assert reel.channels == ("threads",)
+
+
+def test_without_ua_and_only_meta_channels_rejects():
+    manifest = MANIFEST | {"channels": ["facebook", "instagram"]}
+    with pytest.raises(Rejected, match="need video_ua.mp4 and post_ua.txt"):
+        load(release_files(manifest), META_PROJECT)
+
+
+def test_project_without_meta_channels_is_unchanged():
+    reel, _ = load(release_files())
+    assert reel.channels is None
+    assert not reel.meta_skipped
+    assert "Facebook" not in _notice(PROJECT, reel, "new")
+
+
+@pytest.mark.parametrize(("ai", "limit"), [(True, 2200 - len(UA_LABEL)), (False, 2200)])
+def test_post_ua_limit_counts_the_ua_label(ai, limit):
+    manifest = MANIFEST | {"ai": ai}
+    files = release_files(manifest) | UA_FILES | {"post_ua.txt": "ж".encode() * limit}
+    reel, _ = load(files, META_PROJECT)
+    assert reel.post_ua == "ж" * limit
+    files["post_ua.txt"] += "ж".encode()
+    with pytest.raises(Rejected, match="post_ua.txt exceeds 2200 characters"):
+        load(files, META_PROJECT)
+
+
+@pytest.mark.parametrize(
+    ("name", "content", "error"),
+    [
+        ("post_ua.txt", b"  \n", "non-empty"),
+        ("post_ua.txt", b"\xff", "UTF-8"),
+        ("post_ua.txt", b"x" * (4 * 2200 + 1), "exceeds 8800 bytes"),
+        ("cover_ua.png", b"GIF89a", "cover_ua.png must have a PNG signature"),
+    ],
+)
+def test_invalid_ua_assets_reject(name, content, error):
+    files = release_files() | UA_FILES | {name: content}
+    with pytest.raises(Rejected, match=error):
+        load(files, META_PROJECT)
+
+
+def test_ua_video_duration_is_checked():
+    files = release_files() | UA_FILES
+    with httpx.Client(transport=httpx.MockTransport(download(files))) as client:
+        release = ProjectRelease(client, PROJECT.repo, TAG, assets=metadata(files))
+        with pytest.raises(Rejected, match="video_ua.mp4 must be"):
+            read_manifest(
+                release,
+                META_PROJECT,
+                NOW,
+                "fingerprint",
+                lambda video: 12 if video == b"video" else 200,
+            )
+
+
+def test_ua_text_is_kept_verbatim():
+    raw = "  Пилип іде.\n\n#бджоли  \n"
+    files = release_files() | UA_FILES | {"post_ua.txt": raw.encode()}
+    reel, _ = load(files, META_PROJECT)
+    assert reel.post_ua == raw
+
+
+@pytest.mark.parametrize("ua", [True, False])
+def test_auto_notice_shows_ua_caption_with_ua_label(monkeypatch, ua):
+    from uuid import uuid4
+
+    files = release_files() | (UA_FILES if ua else {})
+    project = replace(META_PROJECT, approval="auto")
+
+    def http(request):
+        if request.url.host == "api.github.com":
+            return scan_page(request, [{"tag_name": TAG, "assets": metadata(files)}])
+        return download(files)(request)
+
+    import postpilot.sources.project_release as source
+
+    actual = source.read_manifest
+    monkeypatch.setattr(
+        source, "read_manifest", lambda *args: actual(*args, probe=lambda _: 9)
+    )
+    store = Mock()
+    store.conn.transaction.side_effect = nullcontext
+    store.seen.return_value = False
+    store.save_item.return_value = ("new", None)
+    store.preview_item_id.return_value = uuid4()
+    api = Mock(spec=TelegramApi)
+    with httpx.Client(transport=httpx.MockTransport(http)) as client:
+        assert scan_projects(Projects((project,)), client, store, Notifier(api, 7), NOW)
+    message = api.send_message.call_args.args[1]
+    saved = store.save_item.call_args.args[1]
+    if ua:
+        assert message.endswith(f"Facebook/Instagram\nТочний текст.{UA_LABEL}")
+        assert "Channels: facebook, instagram, linkedin-de, threads" in message
+    else:
+        assert "Facebook/Instagram\n" not in message
+        assert saved.channels == ("linkedin-de", "threads")
+        assert "Channels: linkedin-de, threads" in message
+        assert "Facebook, Instagram skipped" in message

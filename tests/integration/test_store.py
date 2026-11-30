@@ -64,6 +64,16 @@ def table_names(conn):
     return {name for (name,) in rows}
 
 
+def column_names(conn, table):
+    with conn.transaction():
+        rows = conn.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = %s",
+            (table,),
+        ).fetchall()
+    return {name for (name,) in rows}
+
+
 def applied_migrations(conn):
     with conn.transaction():
         return conn.execute(
@@ -118,6 +128,7 @@ def test_migration_up_noop_and_down(conn):
         "0023_tiktok_settings",
         "0024_tiktok_partial_choice",
         "0025_drop_factory_reels",
+        "0026_project_items_post_ua",
     ]
     migrate.up(conn)
     assert applied_migrations(conn) == initial
@@ -127,6 +138,10 @@ def test_migration_up_noop_and_down(conn):
             (id := uuid4(),),
         )
         conn.execute("DELETE FROM items WHERE id = %s", (id,))
+    assert "post_ua" in column_names(conn, "project_items")
+    migrate.down(conn)
+    assert applied_migrations(conn) == initial[:25]
+    assert "post_ua" not in column_names(conn, "project_items")
     migrate.down(conn)
     assert applied_migrations(conn) == initial[:24]
     assert "factory_reels" in table_names(conn)
@@ -488,6 +503,15 @@ def test_project_reel_repeats_and_publisher_isolation(conn, repo, status):
         False,
     )
     assert repo.get_variants(item_id) == [Variant(item_id, "de", "Fixed")]
+    assert store.get_by_item(item_id).post_ua is None
+    changed = replace(
+        changed,
+        post_ua="Український текст",
+        assets=changed.assets | {"post_ua.txt": {"sha256": "c" * 64, "size": 31}},
+    )
+    assert store.create_approved_reel(projects, changed) == "replaced"
+    assert store.get_by_item(item_id) == replace(changed, item_id=item_id)
+    replacement = persisted()
     with conn.transaction():
         conn.execute(
             "INSERT INTO publications (item_id, channel, status) VALUES (%s, 'threads', %s)",

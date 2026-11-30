@@ -1,6 +1,6 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, time, timedelta
 from typing import Literal, TypedDict
 from uuid import UUID, uuid4
@@ -48,6 +48,9 @@ class ProjectItem:
     kind: str = "reel"
     channels: tuple[str, ...] | None = None
     fingerprint: str | None = field(default=None, compare=False)
+    post_ua: str | None = None
+    # Set at intake only, for the notice: FB/IG dropped for lack of UA files (ADR 028 d3).
+    meta_skipped: bool = field(default=False, compare=False)
 
     @property
     def image_name(self) -> str | None:
@@ -83,16 +86,17 @@ class ProjectItemStore:
             row = self.conn.execute(
                 """
                 SELECT id, release_at, ai, post_de, post_threads, assets,
-                    duration, project, item_id, threads_skipped, title_de, approval, kind, channels, fingerprint
+                    duration, project, item_id, threads_skipped, title_de, approval, kind, channels, fingerprint,
+                    post_ua
                 FROM project_items WHERE item_id = %s
                 """,
                 (item_id,),
             ).fetchone()
         if row is None:
             return None
-        *fields, channels, fingerprint = row
+        *fields, channels, fingerprint, post_ua = row
         fields.extend((tuple(channels) if channels is not None else None, fingerprint))
-        return ProjectItem(*fields)
+        return replace(ProjectItem(*fields), post_ua=post_ua)
 
     def list_due_item_ids(self, now: datetime) -> list[UUID]:
         with self.conn.transaction():
@@ -167,6 +171,7 @@ class ProjectItemStore:
                 item.title_de,
                 channels,
                 item.fingerprint,
+                item.post_ua,
             )
             repo = ItemRepo(self.conn)
             if previous is None:
@@ -179,8 +184,9 @@ class ProjectItemStore:
                 self.conn.execute(
                     """
                     INSERT INTO project_items (project, kind, id, tag, item_id, approval, release_at, ai,
-                        assets, post_de, post_threads, threads_skipped, duration, title_de, channels, fingerprint)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        assets, post_de, post_threads, threads_skipped, duration, title_de, channels, fingerprint,
+                        post_ua)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
                         key,
@@ -239,7 +245,7 @@ class ProjectItemStore:
                 """
                 UPDATE project_items SET release_at = %s, ai = %s, assets = %s,
                     post_de = %s, post_threads = %s, threads_skipped = %s, duration = %s, title_de = %s,
-                    channels = %s, fingerprint = %s, preview_message_id = NULL,
+                    channels = %s, fingerprint = %s, post_ua = %s, preview_message_id = NULL,
                     updated_at = now()
                 WHERE project = %s AND id = %s
                 """,
