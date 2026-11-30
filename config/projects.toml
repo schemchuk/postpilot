@@ -5,3 +5,24 @@ channels = ["linkedin-de", "threads", "instagram", "facebook", "youtube", "tikto
 approval = "auto"
 max_per_day = 2
 enabled = true
+
+# ADR 027: the cartoon micro-sitcom «Плітківці» on its own YouTube and TikTok.
+[projects.hivewood]
+repo = "schemchuk/hivewood"
+kinds = ["reel"]
+channels = ["youtube-plitkivtsi", "tiktok-plitkivtsi"]
+approval = "auto"
+max_per_day = 1
+enabled = true
+
+[accounts.youtube-plitkivtsi]
+network = "youtube"
+handle = "@plitkivtsi"
+default_title = "Плітківці · {date}"
+category = 23  # Comedy: a cartoon sitcom
+ai_label = "Відео створено ШІ / AI-generated video"
+
+[accounts.tiktok-plitkivtsi]
+network = "tiktok"
+handle = "@plitkivtsi"
+ai_label = "Відео створено ШІ / AI-generated video"

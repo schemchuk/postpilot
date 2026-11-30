@@ -80,9 +80,16 @@ def test_implicit_accounts_keep_todays_values():
     assert projects.extra_accounts() == ()
 
 
-def test_repo_config_loads_unchanged():
+def test_repo_config_loads():
     projects = Projects.load(ROOT / "config/projects.toml")
-    assert projects.extra_accounts() == ()
+    assert [a.name for a in projects.extra_accounts()] == [
+        "youtube-plitkivtsi",
+        "tiktok-plitkivtsi",
+    ]
+    assert projects.get("hivewood").channels == (
+        "youtube-plitkivtsi",
+        "tiktok-plitkivtsi",
+    )
     assert projects.get("beekeeper").channels == (
         "linkedin-de",
         "threads",
