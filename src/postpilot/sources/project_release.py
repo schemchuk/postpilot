@@ -117,8 +117,11 @@ def _read_reel(
         if not channels:
             raise Rejected("facebook and instagram need video_ua.mp4 and post_ua.txt")
         targets = channels
+    # With the UA pair Instagram publishes post_ua.txt (ADR 028), checked below.
     short_caption_platforms = [
-        name for name in ("Instagram", "TikTok") if name.lower() in targets
+        name
+        for name in ("Instagram", "TikTok")
+        if name.lower() in targets and not (name == "Instagram" and ua_names)
     ]
     if short_caption_platforms:
         caption_limit, platform = 2200, "/".join(short_caption_platforms)

@@ -49,6 +49,7 @@ from postpilot.video.label import (
     AI_AVATAR_CAPTION_LABEL,
     AI_IMAGE_CAPTION_LABEL,
     AI_VIDEO_CAPTION_LABEL,
+    AI_VIDEO_CAPTION_LABEL_UA,
 )
 from postpilot.video.publisher import publish_one
 from postpilot.video.reel import ReelVideo
@@ -130,6 +131,9 @@ CASES = (
     Case(FactoryThreadsChannel, "project text", THREADS),
     Case(FactoryReelsChannel, "reel", INSTAGRAM, AI_VIDEO_CAPTION_LABEL),
     Case(FactoryReelsChannel, "reel", FACEBOOK, AI_VIDEO_CAPTION_LABEL),
+    # ADR 028: FB/IG publish the Ukrainian caption with the Ukrainian label.
+    Case(FactoryReelsChannel, "reel ua", INSTAGRAM, AI_VIDEO_CAPTION_LABEL_UA),
+    Case(FactoryReelsChannel, "reel ua", FACEBOOK, AI_VIDEO_CAPTION_LABEL_UA),
     Case(FactoryReelsChannel, "reel", YOUTUBE, AI_VIDEO_CAPTION_LABEL),
     Case(FactoryReelsChannel, "reel", DRAFT, AI_VIDEO_CAPTION_LABEL),
     Case(FactoryReelsChannel, "reel", DIRECT, AI_VIDEO_CAPTION_LABEL),
@@ -173,6 +177,7 @@ def make_item(kind):
         "avatar": "github",
         "own": "own_video",
         "reel": "project",
+        "reel ua": "project",
         "image": "project",
         "project text": "project",
         "text": "github",
@@ -192,10 +197,11 @@ def project_assets(item, kind, ai, video):
         TEXT,
         TEXT,
         assets,
-        20 if kind == "reel" else None,
+        20 if kind.startswith("reel") else None,
         "factory",
         item_id=item.id,
-        kind="reel" if kind == "reel" else "post",
+        kind="reel" if kind.startswith("reel") else "post",
+        post_ua=TEXT if kind == "reel ua" else None,
     )
     source = Mock(spec=FactoryAssets)
     source.item.return_value = source.reel.return_value = project
@@ -513,6 +519,7 @@ def test_ai_label_in_outgoing_payload(case, ai, monkeypatch):
         AI_AVATAR_CAPTION_LABEL,
         AI_VIDEO_CAPTION_LABEL,
         AI_IMAGE_CAPTION_LABEL,
+        AI_VIDEO_CAPTION_LABEL_UA,
     ):
         if candidate == label:
             assert caption.splitlines().count(candidate) == 1

@@ -4,7 +4,11 @@ from dataclasses import dataclass
 from postpilot.channels.base import ChannelError
 from postpilot.core.limits import REELS_MIN_DURATION
 from postpilot.core.tiktok import TikTokChoice
-from postpilot.video.label import AI_AVATAR_CAPTION_LABEL, AI_VIDEO_CAPTION_LABEL
+from postpilot.video.label import (
+    AI_AVATAR_CAPTION_LABEL,
+    AI_VIDEO_CAPTION_LABEL,
+    AI_VIDEO_CAPTION_SUFFIX_UA,
+)
 
 
 @dataclass(frozen=True)
@@ -35,7 +39,11 @@ class ReelVideo:
             self.ai_generated
             and self.caption != AI_VIDEO_CAPTION_LABEL
             and not self.caption.endswith(
-                (f"\n\n{AI_AVATAR_CAPTION_LABEL}", f"\n\n{AI_VIDEO_CAPTION_LABEL}")
+                (
+                    f"\n\n{AI_AVATAR_CAPTION_LABEL}",
+                    f"\n\n{AI_VIDEO_CAPTION_LABEL}",
+                    AI_VIDEO_CAPTION_SUFFIX_UA,
+                )
             )
         ):
             raise ChannelError("An AI-generated video label is required")

@@ -23,7 +23,11 @@ from postpilot.core.publisher import Publisher
 from postpilot.core.states import IllegalTransition, ItemState
 from postpilot.projects import FACTORY_PROJECT, Project, Projects
 from postpilot.store.project_items import ProjectItem
-from postpilot.video.label import AI_IMAGE_CAPTION_LABEL, AI_VIDEO_CAPTION_LABEL
+from postpilot.video.label import (
+    AI_IMAGE_CAPTION_LABEL,
+    AI_VIDEO_CAPTION_LABEL,
+    AI_VIDEO_CAPTION_SUFFIX_UA,
+)
 
 NOW = datetime(2026, 12, 1, 7, tzinfo=UTC)
 VIDEO = b"video"
@@ -872,3 +876,162 @@ def test_threads_checks_image_again_after_linkedin_reads_it():
         channel = FactoryThreadsChannel(lambda: "token", client, assets)
         with pytest.raises(ChannelError, match="image.png changed since intake"):
             channel.publish_with_ref(row, [], ref=None, claimed_at=NOW, save_ref=Mock())
+
+
+UA_TEXT = "  Український підпис [x].\n"
+UA_VIDEO = b"video-ua"
+UA_COVER = b"\x89PNG\r\n\x1a\ncover-ua"
+UA_FILES = {
+    "video.mp4": VIDEO,
+    "cover.png": COVER,
+    "video_ua.mp4": UA_VIDEO,
+    "cover_ua.png": UA_COVER,
+}
+
+
+def ua_release(files, requests):
+    base = f"https://github.com/{REPO}/releases/download/reel/002-test/"
+
+    def route(request):
+        if request.url.host == "api.github.com":
+            return httpx.Response(
+                200,
+                json={
+                    "assets": [
+                        {
+                            "name": name,
+                            "size": len(data),
+                            "browser_download_url": base + name,
+                        }
+                        for name, data in files.items()
+                    ]
+                },
+            )
+        name = str(request.url).removeprefix(base)
+        requests.append(name)
+        return httpx.Response(200, content=files[name])
+
+    return route
+
+
+def ua_reel(*, ai=True, post_ua=UA_TEXT, files=UA_FILES, stored=None):
+    stored = stored or files
+    return ProjectItem(
+        "002-test",
+        NOW,
+        ai,
+        "Ein Post.",
+        None,
+        {
+            name: {"size": len(data), "sha256": sha256(data).hexdigest()}
+            for name, data in stored.items()
+        },
+        30,
+        project=FACTORY_PROJECT,
+        post_ua=post_ua,
+    )
+
+
+def published_reel(name, reel, files, monkeypatch, *, use_release_video=False):
+    monkeypatch.setattr(
+        "postpilot.channels.factory._fit_video", lambda data, **_: data + b"-fit"
+    )
+    requests = []
+    seen = {}
+
+    def publish(video, token, ref, save_ref, *, claimed_at):
+        seen.update(
+            video=video.video_bytes(),
+            caption=video.caption,
+            cover=video.cover(),
+            cover_url=video.cover_url,
+            duration=video.duration,
+        )
+        video.validate(name, 90)
+        return "remote"
+
+    destination = Mock(token_provider="meta")
+    destination.name = name
+    destination.publish_with_ref.side_effect = publish
+    with httpx.Client(
+        transport=httpx.MockTransport(ua_release(files, requests))
+    ) as client:
+        fetcher = FactoryAssets(
+            Mock(**{"get_by_item.return_value": reel}), client, PROJECTS
+        )
+        channel = FactoryReelsChannel(
+            destination,
+            lambda _: "token",
+            fetcher,
+            caption_limit=2200 if name == "instagram-reels" else None,
+            use_release_video=use_release_video,
+        )
+        channel.validate(item(ItemState.PUBLISHING), [])
+        assert (
+            channel.publish_with_ref(
+                item(ItemState.PUBLISHING),
+                [],
+                ref=None,
+                claimed_at=NOW,
+                save_ref=Mock(),
+            )
+            == "remote"
+        )
+    return seen, requests
+
+
+@pytest.mark.parametrize("name", ["facebook-reels", "instagram-reels"])
+@pytest.mark.parametrize("ai", [False, True])
+def test_meta_reels_publish_ukrainian_video_caption_and_cover(name, ai, monkeypatch):
+    seen, requests = published_reel(name, ua_reel(ai=ai), UA_FILES, monkeypatch)
+    assert seen == {
+        "video": UA_VIDEO + b"-fit",
+        "caption": UA_TEXT + (AI_VIDEO_CAPTION_SUFFIX_UA if ai else ""),
+        "cover": UA_COVER,
+        "cover_url": f"https://github.com/{REPO}/releases/download/reel/002-test/cover_ua.png",
+        "duration": None,
+    }
+    assert sorted(requests) == ["cover_ua.png", "video_ua.mp4"]
+
+
+def test_meta_reels_fall_back_to_german_cover_without_cover_ua(monkeypatch):
+    files = {k: v for k, v in UA_FILES.items() if k != "cover_ua.png"}
+    seen, requests = published_reel(
+        "facebook-reels", ua_reel(files=files), files, monkeypatch
+    )
+    assert seen["video"] == UA_VIDEO + b"-fit"
+    assert seen["cover"] == COVER
+    assert seen["cover_url"].endswith("/cover.png")
+    assert sorted(requests) == ["cover.png", "video_ua.mp4"]
+
+
+@pytest.mark.parametrize(
+    ("name", "use_release_video"),
+    [("youtube", True), ("tiktok", True), ("facebook-reels", False)],
+)
+def test_german_reel_where_ukrainian_does_not_apply(
+    name, use_release_video, monkeypatch
+):
+    # YouTube/TikTok always take the German files; FB/IG items taken in before ADR 028 too.
+    reel = ua_reel(post_ua=None) if name == "facebook-reels" else ua_reel()
+    seen, requests = published_reel(
+        name, reel, UA_FILES, monkeypatch, use_release_video=use_release_video
+    )
+    assert seen["video"] == (VIDEO if use_release_video else VIDEO + b"-fit")
+    assert seen["caption"] == "Ein Post.\n\n" + AI_VIDEO_CAPTION_LABEL
+    assert seen["cover"] == COVER
+    assert seen["duration"] == 30
+    assert "video_ua.mp4" not in requests and "cover_ua.png" not in requests
+
+
+@pytest.mark.parametrize("changed", ["video_ua.mp4", "cover_ua.png"])
+def test_ukrainian_assets_are_hash_checked_before_upload(changed, monkeypatch):
+    files = dict(UA_FILES, **{changed: UA_FILES[changed] + b"X"})
+    with pytest.raises(ChannelError, match=f"{changed} changed since intake"):
+        published_reel("instagram-reels", ua_reel(stored=UA_FILES), files, monkeypatch)
+
+
+def test_instagram_ukrainian_caption_limit_counts_the_label(monkeypatch):
+    text = "a" * (2201 - len(AI_VIDEO_CAPTION_SUFFIX_UA))
+    with pytest.raises(ChannelError, match="exceeds 2200"):
+        published_reel("instagram-reels", ua_reel(post_ua=text), UA_FILES, monkeypatch)

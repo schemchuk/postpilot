@@ -15,6 +15,8 @@ from postpilot.channels.base import (
     TransientChannelError,
     UncertainPublication,
 )
+from postpilot.channels.facebook_reels import FacebookReelsChannel
+from postpilot.channels.instagram_reels import InstagramReelsChannel
 from postpilot.channels.linkedin import _IMAGES, LinkedInChannel
 from postpilot.channels.linkedin_video import LinkedInVideoChannel
 from postpilot.channels.own_video_reels import _fit_video
@@ -24,12 +26,17 @@ from postpilot.core.tiktok import TikTokChoice
 from postpilot.projects import Projects
 from postpilot.sources.release_assets import ProjectRelease, Rejected
 from postpilot.store.project_items import Asset, ProjectItem, ProjectItemStore
-from postpilot.video.label import AI_VIDEO_CAPTION_LABEL
+from postpilot.video.label import AI_VIDEO_CAPTION_LABEL, AI_VIDEO_CAPTION_SUFFIX_UA
 from postpilot.video.publisher import VideoChannel
 from postpilot.video.reel import ReelVideo
 
 _VIDEO = "video.mp4"
 _COVER = "cover.png"
+_VIDEO_UA = "video_ua.mp4"
+_COVER_UA = "cover_ua.png"
+_PNG = b"\x89PNG\r\n\x1a\n"
+# ADR 028 decision 2: these channels publish the Ukrainian video, caption and cover.
+_UA_CHANNELS = frozenset({FacebookReelsChannel.name, InstagramReelsChannel.name})
 _TEXT_POSTING = "text-posting"
 _TEXT_READY = "text-ready"
 _IMAGE_READY = "image:"
@@ -49,7 +56,7 @@ class FactoryAssets:
         self._release: ProjectRelease | None = None
         self._downloads: dict[str, bytes] = {}
         self._errors: dict[str, str] = {}
-        self._fitted: bytes | None = None
+        self._fitted: dict[str, bytes] = {}
 
     def item(self, item_id: UUID) -> ProjectItem:
         item = self.store.get_by_item(item_id)
@@ -70,7 +77,7 @@ class FactoryAssets:
             self._release = None
             self._downloads.clear()
             self._errors.clear()
-            self._fitted = None
+            self._fitted.clear()
         if self._release is None and "release" not in self._errors:
             try:
                 project = self.projects.get(reel.project)
@@ -114,7 +121,7 @@ class FactoryAssets:
                     "sha256": sha256(data).hexdigest(),
                 }:
                     raise ChannelError(f"Factory asset {name} changed since intake")
-                if name == _COVER and not data.startswith(b"\x89PNG\r\n\x1a\n"):
+                if name in {_COVER, _COVER_UA} and not data.startswith(_PNG):
                     raise ChannelError(
                         f"Factory asset {name} must have a PNG signature"
                     )
@@ -127,19 +134,33 @@ class FactoryAssets:
             raise ChannelError(self._errors[name])
         return self._downloads[name]
 
-    def video(self, item_id: UUID) -> bytes:
-        self.reel(item_id)
-        return self._download(item_id, _VIDEO)
+    @staticmethod
+    def _video_name(reel: ProjectItem, ua: bool) -> str:
+        if not ua:
+            return _VIDEO
+        if reel.post_ua is None or _VIDEO_UA not in reel.assets:
+            raise ChannelError("Factory Ukrainian reel data is unavailable")
+        return _VIDEO_UA
 
-    def cover(self, item_id: UUID) -> bytes:
-        self.reel(item_id)
-        return self._download(item_id, _COVER)
+    @classmethod
+    def _cover_name(cls, reel: ProjectItem, ua: bool) -> str:
+        cls._video_name(reel, ua)
+        return _COVER_UA if ua and _COVER_UA in reel.assets else _COVER
 
-    def cover_url(self, item_id: UUID) -> str:
+    def video(self, item_id: UUID, *, ua: bool = False) -> bytes:
         reel = self.reel(item_id)
+        return self._download(item_id, self._video_name(reel, ua))
+
+    def cover(self, item_id: UUID, *, ua: bool = False) -> bytes:
+        reel = self.reel(item_id)
+        return self._download(item_id, self._cover_name(reel, ua))
+
+    def cover_url(self, item_id: UUID, *, ua: bool = False) -> str:
+        reel = self.reel(item_id)
+        name = self._cover_name(reel, ua)
         release = self._release_for(item_id, reel)
         try:
-            return str(release.asset_url(_COVER))
+            return str(release.asset_url(name))
         except Rejected as error:
             raise ChannelError(f"Factory {error}") from None
 
@@ -147,13 +168,14 @@ class FactoryAssets:
         item = self.item(item_id)
         return str(self._release_for(item_id, item).asset_url(name))
 
-    def fitted_video(self, item_id: UUID) -> bytes:
-        raw = self.video(item_id)
-        self.cover(item_id)
-        if self._fitted is None:
+    def fitted_video(self, item_id: UUID, *, ua: bool = False) -> bytes:
+        raw = self.video(item_id, ua=ua)
+        self.cover(item_id, ua=ua)
+        name = self._video_name(self.reel(item_id), ua)
+        if name not in self._fitted:
             # Intake stores duration only. Keep the release picture and normalize audio.
-            self._fitted = _fit_video(raw, scale=False)
-        return self._fitted
+            self._fitted[name] = _fit_video(raw, scale=False)
+        return self._fitted[name]
 
 
 class FactoryLinkedInChannel(LinkedInVideoChannel):
@@ -344,8 +366,16 @@ class FactoryReelsChannel:
         self._use_release_video = use_release_video
         self._tiktok_choice = tiktok_choice
 
+    def _ua(self, reel: ProjectItem) -> bool:
+        # Items taken in before ADR 028 have no Ukrainian files and keep the German reel.
+        return self.name in _UA_CHANNELS and reel.post_ua is not None
+
     def _caption(self, reel: ProjectItem) -> str:
-        text = reel.post_de + (f"\n\n{AI_VIDEO_CAPTION_LABEL}" if reel.ai else "")
+        if self._ua(reel):
+            assert reel.post_ua is not None
+            text = reel.post_ua + (AI_VIDEO_CAPTION_SUFFIX_UA if reel.ai else "")
+        else:
+            text = reel.post_de + (f"\n\n{AI_VIDEO_CAPTION_LABEL}" if reel.ai else "")
         if self._caption_limit is not None and len(text) > self._caption_limit:
             raise ChannelError(
                 f"Factory caption exceeds {self._caption_limit} characters"
@@ -369,11 +399,14 @@ class FactoryReelsChannel:
             raise ChannelHeld
         reel = self._assets.reel(item.id)
         caption = self._caption(reel)
+        ua = self._ua(reel)
         if reel.duration is None:
             raise ChannelError("Reel duration is unavailable")
         try:
             cover_url = (
-                None if self._use_release_video else self._assets.cover_url(item.id)
+                None
+                if self._use_release_video
+                else self._assets.cover_url(item.id, ua=ua)
             )
         except ChannelError:
             if ref is None:
@@ -388,11 +421,13 @@ class FactoryReelsChannel:
                     if self._use_release_video
                     else self._assets.fitted_video,
                     item.id,
+                    ua=ua,
                 ),
                 caption,
-                reel.duration,
+                # Intake checked video_ua.mp4 against 3-90 s, inside both Meta limits.
+                None if ua else reel.duration,
                 reel.ai,
-                cover=partial(self._assets.cover, item.id),
+                cover=partial(self._assets.cover, item.id, ua=ua),
                 cover_url=cover_url,
                 title=reel.title_de,
                 tiktok=self._tiktok_choice(item.id, reel.release_at)
