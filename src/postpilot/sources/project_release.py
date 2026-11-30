@@ -42,6 +42,7 @@ from postpilot.store.tiktok_settings import TikTokSettingsStore
 from postpilot.video.label import (
     AI_IMAGE_CAPTION_LABEL,
     AI_VIDEO_CAPTION_SUFFIX,
+    AI_VIDEO_CAPTION_SUFFIX_UA,
     label_video_thread,
 )
 from postpilot.video.tiktok import CreatorInfo
@@ -50,6 +51,11 @@ logger = logging.getLogger(__name__)
 _REQUIRED = {"v", "kind", "id", "release_at", "ai"}
 _WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 _SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+# ADR 028: Facebook and Instagram publish the Ukrainian version of a reel.
+META_CHANNELS = ("facebook", "instagram")
+_UA_PAIR = ("video_ua.mp4", "post_ua.txt")
+_UA_COVER = "cover_ua.png"
+_PNG = b"\x89PNG\r\n\x1a\n"
 
 
 def _channels(value: object, project: Project, kind: str) -> tuple[str, ...]:
@@ -90,6 +96,10 @@ def _read_reel(
     names = [video_name, cover_name, "post_de.txt"]
     if "post_threads.txt" in release.metadata:
         names.append("post_threads.txt")
+    ua_names = [name for name in (*_UA_PAIR, _UA_COVER) if name in release.metadata]
+    if ua_names and not all(name in ua_names for name in _UA_PAIR):
+        raise Rejected("provide both video_ua.mp4 and post_ua.txt, or neither")
+    names += ua_names
     urls = {name: release.asset_url(name) for name in names}
     assets: dict[str, Asset] = {}
 
@@ -101,6 +111,12 @@ def _read_reel(
     post_de = _text(download("post_de.txt"), "post_de.txt", LINKEDIN_TEXT_LIMIT)
     label = AI_VIDEO_CAPTION_SUFFIX if ai else ""
     targets = channels if channels is not None else project_channels
+    meta_skipped = not ua_names and any(name in targets for name in META_CHANNELS)
+    if meta_skipped:
+        channels = tuple(name for name in targets if name not in META_CHANNELS)
+        if not channels:
+            raise Rejected("facebook and instagram need video_ua.mp4 and post_ua.txt")
+        targets = channels
     short_caption_platforms = [
         name for name in ("Instagram", "TikTok") if name.lower() in targets
     ]
@@ -114,7 +130,7 @@ def _read_reel(
         )
     threads = _threads_text(post_de, urls, download, video_label=ai)
     cover = download(cover_name)
-    if not cover.startswith(b"\x89PNG\r\n\x1a\n"):
+    if not cover.startswith(_PNG):
         raise Rejected(f"{cover_name} must have a PNG signature")
     video = download(video_name)
     try:
@@ -125,6 +141,23 @@ def _read_reel(
         raise Rejected(
             f"{video_name} must be {REELS_MIN_DURATION}-{REELS_MAX_DURATION} seconds"
         )
+    post_ua = None
+    if ua_names:
+        post_ua = _text(download("post_ua.txt"), "post_ua.txt", 2200)
+        if ai and len(post_ua + AI_VIDEO_CAPTION_SUFFIX_UA) > 2200:
+            raise Rejected(
+                "post_ua.txt exceeds 2200 characters including the AI video label"
+            )
+        if _UA_COVER in ua_names and not download(_UA_COVER).startswith(_PNG):
+            raise Rejected(f"{_UA_COVER} must have a PNG signature")
+        try:
+            ua_duration = probe(download("video_ua.mp4"))
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+            raise Rejected("could not probe video_ua.mp4 duration") from None
+        if not REELS_MIN_DURATION <= ua_duration <= REELS_MAX_DURATION:
+            raise Rejected(
+                f"video_ua.mp4 must be {REELS_MIN_DURATION}-{REELS_MAX_DURATION} seconds"
+            )
     title = None
     if (title_asset := release.metadata.get("title_de.txt")) is not None:
         size = title_asset.get("size")
@@ -150,6 +183,8 @@ def _read_reel(
         approval=approval,
         channels=channels,
         fingerprint=fingerprint,
+        post_ua=post_ua,
+        meta_skipped=meta_skipped,
     ), cover
 
 
@@ -351,6 +386,12 @@ def _notice(project: Project, item: ProjectItem, status: IntakeStatus) -> str:
             f"Threads skipped: post_de.txt is {len(fallback)} chars"
             f"{' with AI label' if video_label or image_label else ''} (max 500), no post_threads.txt"
         )
+    if item.meta_skipped:
+        lines.append(
+            "Facebook, Instagram skipped: no video_ua.mp4 + post_ua.txt in the release."
+        )
+    elif item.post_ua is not None and any(n in channels for n in META_CHANNELS):
+        lines.append("Facebook, Instagram: Ukrainian video and caption.")
     if item.kind == "reel" and "youtube" in channels:
         title = fitting_title(item.post_de, item.title_de)
         lines.append(
@@ -400,6 +441,11 @@ def _intake(
                     and (threads := item.threads_text) is not None
                 ):
                     notice += f"\n\nThreads\n{threads}"
+                if item.post_ua is not None and any(
+                    name in targets for name in META_CHANNELS
+                ):
+                    suffix = AI_VIDEO_CAPTION_SUFFIX_UA if item.ai else ""
+                    notice += f"\n\nFacebook/Instagram\n{item.post_ua}{suffix}"
                 if rows:
                     notify.send_alert(
                         notice,

@@ -10,6 +10,11 @@ AI_VIDEO_CAPTION_SUFFIX = "\n\n" + AI_VIDEO_CAPTION_LABEL
 
 AI_IMAGE_CAPTION_LABEL = "KI-generiertes Bild / AI-generated image"
 
+# ADR 028 decision 4: label under a Ukrainian caption on Facebook and Instagram.
+AI_VIDEO_CAPTION_LABEL_UA = "Відео створено за допомогою ШІ / AI-generated video"
+
+AI_VIDEO_CAPTION_SUFFIX_UA = "\n\n" + AI_VIDEO_CAPTION_LABEL_UA
+
 # Fontconfig resolves the font family on the runner without a fixed font file path.
 _FILTER = (
     "drawtext=font=DejaVu Sans:text=KI-generierter Avatar:"
