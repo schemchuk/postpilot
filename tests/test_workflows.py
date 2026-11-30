@@ -17,9 +17,24 @@ SCHEDULES = {
 }
 
 
+def is_checkout_token(node, key):
+    # actions/checkout takes its token only as an input, not from env.
+    return (
+        key == "with"
+        and isinstance(node.get("uses"), str)
+        and node["uses"].startswith("actions/checkout@")
+        and isinstance(node[key], dict)
+        and set(node[key]) & {"token"}
+    )
+
+
 def check_secret_placement(node, in_env=False):
     if isinstance(node, dict):
         for key, value in node.items():
+            if is_checkout_token(node, key):
+                for name, entry in value.items():
+                    check_secret_placement(entry, in_env or name == "token")
+                continue
             check_secret_placement(key, in_env)
             check_secret_placement(
                 value, in_env or (key == "env" and isinstance(value, dict))
@@ -268,3 +283,16 @@ def test_projects_guard():
     assert "$HAS_OK" in command["run"]
     assert "Volodymyr must review" in command["run"]
     assert "projects-ok" in command["run"]
+
+
+def test_secret_only_in_checkout_token():
+    check_secret_placement(
+        {"uses": "actions/checkout@v4", "with": {"token": "${{ secrets.X }}"}}
+    )
+    for step in (
+        {"uses": "actions/checkout@v4", "with": {"path": "${{ secrets.X }}"}},
+        {"uses": "other/action@v1", "with": {"token": "${{ secrets.X }}"}},
+        {"run": "echo ${{ secrets.X }}"},
+    ):
+        with pytest.raises(AssertionError):
+            check_secret_placement(step)
