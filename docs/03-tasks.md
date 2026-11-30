@@ -410,7 +410,7 @@ ADRs: 028 (1: `video_ua.mp4` + `post_ua.txt` both or neither, optional `cover_ua
 Accept: tests: release with the UA pair is taken in with per-channel files; one UA file alone rejects intake;
 release without UA drops FB/IG only and says why; UA files hash-checked before publishing; no rewrite.
 
-**T33b** FB/IG publish the UA version (ADR 028 decisions 2, 4). Owner Claude, reviewer Claude (self-review).
+**T33b** (DONE 2026-11-30, PR #82) FB/IG publish the UA version (ADR 028 decisions 2, 4). Owner Claude, reviewer Claude (self-review).
 Note from T33a: the 2,200 Instagram limit is still checked on `post_de.txt` when Instagram stays in the
 targets; drop it there once FB/IG publish `post_ua.txt`. UA hashes are in `assets`, check them before upload.
 ADRs: 028 (2: FB/IG take UA video, caption, cover; all other channels byte-identical to before; 4: UA label);
