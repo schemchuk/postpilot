@@ -262,7 +262,9 @@ def test_non_ai_reel_threads_uses_full_limit(filename):
     [
         (("threads",), None, 3000, "LinkedIn"),
         (("instagram", "threads"), ["threads"], 3000, "LinkedIn"),
-        (("instagram", "threads"), None, 2200, "Instagram"),
+        # ADR 028: Instagram stays only with the UA pair and then takes post_ua.txt.
+        (("instagram", "threads"), None, 3000, "LinkedIn"),
+        (("instagram", "tiktok"), None, 2200, "TikTok"),
         (("tiktok", "threads"), ["tiktok"], 2200, "TikTok"),
     ],
 )
@@ -273,8 +275,8 @@ def test_reel_caption_limit_uses_effective_channels(
     manifest = MANIFEST if selected is None else MANIFEST | {"channels": selected}
     raw = b"x" * (limit - len(VIDEO_LABEL))
     files = release_files(manifest) | {"post_de.txt": raw}
-    if platform == "Instagram":
-        files |= UA_FILES  # ADR 028: Instagram stays only with the Ukrainian pair.
+    if "instagram" in allowlist:
+        files |= UA_FILES
     reel, _ = load(files, project)
     assert reel.post_de.encode() == raw
     files["post_de.txt"] += b"x"

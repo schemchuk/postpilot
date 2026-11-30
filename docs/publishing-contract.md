@@ -58,7 +58,7 @@ intake run's clock. Telegram shows the scheduled time in Berlin time.
 | `post` | `linkedin-de`, `threads` |
 
 Paused channels are unavailable. LinkedIn UA is paused. Instagram and Facebook
-publish Reels. YouTube publishes Shorts. TikTok sends a draft to the TikTok
+publish Reels in Ukrainian (see below). YouTube publishes Shorts. TikTok sends a draft to the TikTok
 inbox for manual completion.
 
 ## Release assets
@@ -69,10 +69,13 @@ to both the reported asset size and downloaded bytes, unless noted.
 | Asset | Reel | Post | Intake limits |
 | --- | --- | --- | --- |
 | `manifest.json` | Required | Required | 16,000 bytes. See schema above. |
-| `post_de.txt` | Required | Required | 12,000 bytes. Reel: 2,200 characters when targeting Instagram or TikTok, otherwise 3,000 characters. Both limits include any AI video label. Post: 3,000 characters with any AI image label. |
+| `post_de.txt` | Required | Required | 12,000 bytes. Reel: 2,200 characters when targeting TikTok, otherwise 3,000 characters. Both limits include any AI video label. Post: 3,000 characters with any AI image label. |
 | `post_threads.txt` | Optional | Optional | 2,000 bytes and 500 characters, including any AI video or image label. |
 | `video.mp4` | Required | — | 100,000,000 bytes. Must have a video stream and an MP4 duration that ffprobe can read. Duration must be 3–90 seconds. |
 | `cover.png` | Required | — | 10,000,000 bytes. Must start with the PNG signature. Used as the preview and as a thumbnail where supported. |
+| `video_ua.mp4` | Optional, with `post_ua.txt` | — | Ukrainian video for Instagram and Facebook. Limits as `video.mp4`. |
+| `post_ua.txt` | Optional, with `video_ua.mp4` | — | Ukrainian caption for Instagram and Facebook. 8,800 bytes and 2,200 characters, including any AI video label. |
+| `cover_ua.png` | Optional | — | Ukrainian cover for Instagram and Facebook; without it they use `cover.png`. Limits as `cover.png`. |
 | `image.png` or `image.jpg` | — | Optional | One image at most. 8,000,000 bytes. Must start with the matching PNG or JPEG signature. |
 | `title_de.txt` | Optional | — | YouTube title override. Use UTF-8, at most 16,000 bytes and at most 100 characters after trimming. |
 
@@ -87,6 +90,16 @@ selected channels. For reels, the effective channels come from the manifest
 when specified and from the project allowlist otherwise. For v1 factory
 reels, they come from the factory project configuration.
 
+### Ukrainian reels on Instagram and Facebook
+
+Instagram and Facebook publish `video_ua.mp4`, `post_ua.txt` and `cover_ua.png`
+(or `cover.png`). Every other channel publishes the German files. Attach
+`video_ua.mp4` and `post_ua.txt` together; one without the other rejects intake.
+Without them, Instagram and Facebook are dropped from that reel and the
+Telegram intake notice says why; the other channels go ahead. If only Instagram
+and Facebook were left, intake rejects the release. `post_ua.txt` is posted as
+written, like `post_de.txt`.
+
 For YouTube, a title override reported as over 16,000 bytes, invalid UTF-8,
 a NUL, an empty trimmed title or a title over 100 characters leads to the
 default title. Without an override, YouTube tries the first line and then the
@@ -98,11 +111,13 @@ any AI label. An oversized description fails that channel. A cover over
 ### AI labels
 
 - For a reel with `ai: true`, postpilot appends two newlines and
-  `KI-generiertes Video / AI-generated video` to the LinkedIn, Instagram,
-  Facebook and YouTube captions, the caption supplied for the TikTok draft,
-  and the Threads text, including the German caption fallback. The two newlines
-  and label take 43 characters, leaving 2,157 or 2,957 in `post_de.txt` depending
-  on the reel's channels, and 457 for Threads. An existing exact suffix on
+  `KI-generiertes Video / AI-generated video` to the LinkedIn and YouTube
+  captions, the caption supplied for the TikTok draft, and the Threads text,
+  including the German caption fallback. The two newlines and label take 43
+  characters, leaving 2,157 or 2,957 in `post_de.txt` depending on the reel's
+  channels, and 457 for Threads. Instagram and Facebook get two newlines and
+  `Відео створено за допомогою ШІ / AI-generated video` under `post_ua.txt`
+  (53 characters, leaving 2,147). An existing exact suffix on
   Threads text is used as-is. YouTube also sets its synthetic media flag.
 - For a post with an image and `ai: true`, postpilot appends two newlines and
   `KI-generiertes Bild / AI-generated image` to LinkedIn and Threads text.
