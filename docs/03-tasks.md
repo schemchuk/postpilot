@@ -394,9 +394,9 @@ Accept: tests: two TikTok accounts refresh and rotate independently; `/renew` fo
 only its token; migration up/down; `tiktok` behaviour unchanged.
 Notes from T32c: migration 0027 adds `tiktok_settings.channel` (default `tiktok`, key (item, channel)); down
 keeps only `tiktok` rows. The handle check on import and on `/renew` compares `user/info` `username`, which
-needs the `user.info.profile` scope; with today's `user.info.basic` TikTok refuses that field, so the check
-falls back to printing the display name for Volodymyr to compare (deviation from ADR 027 decision 4 until the
-scope is added in the TikTok app). The approval and intake TikTok choice buttons still serve only `tiktok`; an
+needs the `user.info.profile` scope. Volodymyr added it to the TikTok app 2026-11-30 (sandbox applied,
+production draft saved) and the consent URL asks for it since then; a token granted before still lacks it, so
+until the next `/renew` the check falls back to printing the display name for Volodymyr to compare. The approval and intake TikTok choice buttons still serve only `tiktok`; an
 extra account in `direct` mode has no stored choice, so project items go to its inbox (fallback, as today).
 A declared extra TikTok account without a token alerts and gets a renewal prompt; Volodymyr's own `tiktok`
 stays optional. Shared `account_caption()` in `video/label.py` swaps the AI label line for YouTube and TikTok.

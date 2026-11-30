@@ -9,7 +9,8 @@ from postpilot.config import TikTokSettings
 from postpilot.tokens.base import days_left, utc_datetime
 from postpilot.tokens.store import TokenStore
 
-_SCOPES = "user.info.basic,video.upload,video.publish"
+# user.info.profile gives user/info the username for the handle check (ADR 027 decision 4).
+_SCOPES = "user.info.basic,user.info.profile,video.upload,video.publish"
 
 
 class TikTokTokenError(RuntimeError):
