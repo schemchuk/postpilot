@@ -425,8 +425,9 @@ Accept: `check-tokens` green for both accounts; first `hivewood` release publish
 Notes from T32e: tokens `youtube-plitkivtsi` and `tiktok-plitkivtsi` (sandbox, display name Плітківці,
 refresh expiry 2027-11-30) in the database; `check-tokens` clean. YouTube import with `--account` fails: the
 handle check needs `youtube.readonly` (403 with `youtube.upload` only); Volodymyr chose to store without the
-check, so the channel is confirmed on the first upload. Open: fix or drop that check; tests now use a fixed
-projects file (`tests/conftest.py`).
+check, so the channel is confirmed on the first upload. Tests now use a fixed projects file
+(`tests/conftest.py`). Follow-up (Volodymyr 2026-11-30, "warning"): on a scope 403 the import stores
+the token and prints "handle NOT checked"; other lookup failures and a foreign handle still refuse.
 
 **T33a** (DONE 2026-11-30, PR #81) UA assets at intake (ADR 028 decisions 1, 3, 5). Owner Claude, reviewer Claude (self-review).
 ADRs: 028 (1: `video_ua.mp4` + `post_ua.txt` both or neither, optional `cover_ua.png`, limits as DE; 3: no UA pair
