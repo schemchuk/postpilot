@@ -370,7 +370,7 @@ channels may name a declared account; unknown names still fail. (3) `network_of(
 Accept: tests for valid and invalid accounts (bad key, network mismatch, unknown project channel, duplicate),
 implicit accounts, widenings incl. a new account; current `projects.toml` loads unchanged; no behaviour change.
 
-**T32b** (DEFERRED 2026-11-30 by Volodymyr) YouTube per account (ADR 027 decisions 4-7). Owner Claude, reviewer Claude (self-review; Codex only if Volodymyr names it).
+**T32b** (after T33b, Volodymyr 2026-11-30) YouTube per account (ADR 027 decisions 4-7). Owner Claude, reviewer Claude (self-review; Codex only if Volodymyr names it).
 ADRs: 027 (4: token provider = channel name, shared client, import with `--account` refuses a token whose
 `channels.list?mine=true` handle differs, `check-tokens` per account; 5: default title, category, AI label line
 per account, text verbatim; 6: adapter takes the account, one adapter per declared unpaused account with a
@@ -417,5 +417,5 @@ Accept: tests: FB and IG upload the UA video and caption with the UA label; Link
 TikTok payloads unchanged; T30 table covers the UA label. Publishing contract updated; factory told via handoff.
 
 ## Order
-T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T32e. T32b deferred 2026-11-30. T33a -> T33b (after ADR 028 is accepted).
+T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b).
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.

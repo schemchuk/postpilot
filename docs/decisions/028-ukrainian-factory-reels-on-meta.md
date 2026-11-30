@@ -1,6 +1,6 @@
 # 028. Ukrainian factory reels on Facebook and Instagram
 
-Status: PROPOSED (Volodymyr's answers 2026-11-30, interview round 5; amends ADR 024/025 release assets
+Status: ACCEPTED (Volodymyr, 2026-11-30; answers in interview round 5; amends ADR 024/025 release assets
 and the publishing contract)
 
 ## Context
