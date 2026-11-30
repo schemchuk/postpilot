@@ -6,11 +6,12 @@ approval = "auto"
 max_per_day = 2
 enabled = true
 
-# ADR 027: the cartoon micro-sitcom «Плітківці» on its own YouTube and TikTok.
+# ADR 027: the cartoon micro-sitcom «Плітківці» on its own YouTube and TikTok;
+# also on the shared Facebook page and Instagram (ADR 027 amendment 2026-11-30, needs video_ua.mp4 + post_ua.txt per ADR 028).
 [projects.hivewood]
 repo = "schemchuk/hivewood"
 kinds = ["reel"]
-channels = ["youtube-plitkivtsi", "tiktok-plitkivtsi"]
+channels = ["youtube-plitkivtsi", "tiktok-plitkivtsi", "instagram", "facebook"]
 approval = "auto"
 max_per_day = 1
 enabled = true

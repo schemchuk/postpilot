@@ -89,6 +89,8 @@ def test_repo_config_loads():
     assert projects.get("hivewood").channels == (
         "youtube-plitkivtsi",
         "tiktok-plitkivtsi",
+        "instagram",
+        "facebook",
     )
     assert projects.get("beekeeper").channels == (
         "linkedin-de",
