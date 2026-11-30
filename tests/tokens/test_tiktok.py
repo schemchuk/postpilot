@@ -28,7 +28,7 @@ ROTATED = "mock-tiktok-rotated-refresh"
 CONFIG = TikTokSettings(
     "sandbox", "mock-key", "mock-secret", "https://example.test/callback/", REFRESH
 )
-SCOPES = "user.info.basic,video.upload,video.publish"
+SCOPES = "user.info.basic,user.info.profile,video.upload,video.publish"
 
 
 def grant(refresh=ROTATED):

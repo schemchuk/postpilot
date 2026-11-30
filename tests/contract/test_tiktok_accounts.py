@@ -70,7 +70,7 @@ class TikTokApi:
                     "refresh_token": f"rotated-{source}",
                     "refresh_expires_in": 31536000,
                     "open_id": f"open-{source}",
-                    "scope": "user.info.basic,video.upload,video.publish",
+                    "scope": "user.info.basic,user.info.profile,video.upload,video.publish",
                 },
             )
         assert request.url.path == "/v2/user/info/"
