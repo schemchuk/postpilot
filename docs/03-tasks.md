@@ -414,13 +414,19 @@ YouTube account (`youtube` keeps "YouTube title:"). `tests/test_network_not_name
 kept on purpose name Volodymyr's own account (TikTok choice buttons, draft notice wording, paused check,
 missing own TikTok token). The SQL "publishing has started" check already matched `youtube-%`.
 
-**T32e** Runbook and live accounts for `@plitkivtsi` (ADR 027 decision 4). Owner Claude; Volodymyr runs the
+**T32e** (accounts live 2026-11-30, PR #87; first hivewood release still to publish) Runbook and live accounts for `@plitkivtsi` (ADR 027 decision 4). Owner Claude; Volodymyr runs the
 consents.
 Runbook: brand channel consent (pick the channel on the consent screen), second TikTok account login, import
 with `--account`, `check-tokens`. Then a separate PR adds `[accounts.*]` for `@plitkivtsi` and the `hivewood`
 project (channels `youtube-plitkivtsi`, `tiktok-plitkivtsi`, approval `auto`: Volodymyr's OK 2026-11-30),
 `projects-ok` by Volodymyr. Publishing contract doc: `post_de.txt` holds the text in any language.
 Accept: `check-tokens` green for both accounts; first `hivewood` release published to its channels only.
+
+Notes from T32e: tokens `youtube-plitkivtsi` and `tiktok-plitkivtsi` (sandbox, display name Плітківці,
+refresh expiry 2027-11-30) in the database; `check-tokens` clean. YouTube import with `--account` fails: the
+handle check needs `youtube.readonly` (403 with `youtube.upload` only); Volodymyr chose to store without the
+check, so the channel is confirmed on the first upload. Open: fix or drop that check; tests now use a fixed
+projects file (`tests/conftest.py`).
 
 **T33a** (DONE 2026-11-30, PR #81) UA assets at intake (ADR 028 decisions 1, 3, 5). Owner Claude, reviewer Claude (self-review).
 ADRs: 028 (1: `video_ua.mp4` + `post_ua.txt` both or neither, optional `cover_ua.png`, limits as DE; 3: no UA pair

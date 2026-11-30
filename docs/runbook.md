@@ -364,6 +364,24 @@ projects are not restricted to private, so no YouTube API audit is needed; the
 audit form (https://support.google.com/youtube/contact/yt_api_form) is only for
 more quota.
 
+## Extra accounts (ADR 027, done 2026-11-30 for `@plitkivtsi`)
+
+YouTube brand channel: a local loopback consent (Desktop client from `.env`, PKCE,
+`access_type=offline`, `prompt=consent select_account`, scope `youtube.upload`); on the consent
+screen pick the brand channel, not `shemchuk`. `youtube-import-token --account <name>` checks the
+handle with `channels.list?mine=true`, which `youtube.upload` does not allow (403
+insufficientPermissions); until the scope question is decided the token is stored directly with
+`TokenStore.save(<account>, ...)` and the channel is checked on the first upload.
+
+TikTok: the account must be a target user of sandbox `postpilot-test` (developer portal ->
+Sandbox -> Sandbox settings -> Target users -> Add account). `@plitkivtsi` logs in by phone (the
+old `@lumara48` account, no email). Consent URL from `TikTokTokenManager(..., "<account>",
+"@handle").renewal_url(state)`; the callback page shows `/renew <code> <state>`; exchange the code
+locally with `complete_renewal(code)` (the bot rejects an unsigned state), which checks the handle.
+
+Then `[accounts.*]` and the project in `config/projects.toml` (PR with `projects-ok`) and
+`postpilot check-tokens`.
+
 ## TikTok setup (connector)
 
 Account `@volodymyr.shemchuk` (created 2026-11-26, Google sign-in). Developer app
