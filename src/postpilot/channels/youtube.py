@@ -12,7 +12,7 @@ from postpilot.channels.base import ChannelError, ChannelHeld, UncertainPublicat
 from postpilot.core.limits import REELS_MAX_DURATION, first_sentence
 from postpilot.projects import IMPLICIT_ACCOUNTS, Account
 from postpilot.trace import describe_error
-from postpilot.video.label import AI_VIDEO_CAPTION_LABEL
+from postpilot.video.label import AI_VIDEO_CAPTION_LABEL, account_caption
 from postpilot.video.reel import ReelVideo
 
 _logger = logging.getLogger(__name__)
@@ -178,15 +178,12 @@ class YouTubeChannel:
 
     def _labelled(self, reel: ReelVideo) -> str:
         """Swap the default AI label line for the account's own (ADR 027 decision 2)."""
-        label = self._account.ai_label
-        if not reel.ai_generated or label is None:
-            return reel.caption
-        if reel.caption == AI_VIDEO_CAPTION_LABEL:
-            return label
-        suffix = f"\n\n{AI_VIDEO_CAPTION_LABEL}"
-        if reel.caption.endswith(suffix):
-            return reel.caption.removesuffix(suffix) + f"\n\n{label}"
-        raise ChannelError("An AI-generated video label is required")
+        try:
+            return account_caption(
+                reel.caption, reel.ai_generated, self._account.ai_label
+            )
+        except ValueError:
+            raise ChannelError("An AI-generated video label is required") from None
 
     @staticmethod
     def _session(ref: str) -> httpx.URL:

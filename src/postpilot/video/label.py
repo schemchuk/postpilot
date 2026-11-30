@@ -23,6 +23,20 @@ _FILTER = (
 )
 
 
+def account_caption(caption: str, ai_generated: bool, label: str | None) -> str:
+    """Swap the default AI label line for an account's own (ADR 027 decision 2).
+
+    Raises ValueError when an AI-generated caption has no default label to swap.
+    """
+    if not ai_generated or label is None:
+        return caption
+    if caption == AI_VIDEO_CAPTION_LABEL:
+        return label
+    if caption.endswith(AI_VIDEO_CAPTION_SUFFIX):
+        return caption.removesuffix(AI_VIDEO_CAPTION_SUFFIX) + f"\n\n{label}"
+    raise ValueError("An AI-generated video label is required")
+
+
 def label_video_thread(text: str) -> str:
     if text.endswith(AI_VIDEO_CAPTION_SUFFIX):
         return text

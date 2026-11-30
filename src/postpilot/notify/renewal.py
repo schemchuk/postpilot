@@ -7,6 +7,7 @@ from postpilot.notify.telegram import Notifier, TelegramApi, TelegramError
 from postpilot.tokens.base import TokenManager
 from postpilot.tokens.oauth_state import StateStore, verify_state
 from postpilot.tokens.service import issue_renewal_prompt
+from postpilot.tokens.tiktok import TikTokTokenManager
 
 _COMMAND = re.compile(r"/renew(?:\s|$)")
 _ARGUMENTS = re.compile(r"/renew ([^\s]+) ([^\s]+)")
@@ -66,9 +67,13 @@ class RenewalHandler:
             )
             return True
 
-        label = {"linkedin": "LinkedIn", "threads": "Threads", "tiktok": "TikTok"}.get(
-            provider, provider
-        )
+        manager = self._managers[provider]
+        label = manager.label if isinstance(manager, TikTokTokenManager) else None
+        label = label or {
+            "linkedin": "LinkedIn",
+            "threads": "Threads",
+            "tiktok": "TikTok",
+        }.get(provider, provider)
         until = f" until {expiry.date().isoformat()}" if expiry is not None else ""
         try:
             self._api.send_message(chat_id, f"{label} token renewed{until}")
