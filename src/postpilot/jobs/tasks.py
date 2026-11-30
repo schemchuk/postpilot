@@ -102,6 +102,7 @@ from postpilot.tokens.tiktok import TikTokTokenError, TikTokTokenManager
 from postpilot.tokens.youtube import (
     REFRESH_TOKEN_STORAGE_EXPIRY,
     YouTubeRefreshError,
+    YouTubeScopeError,
     YouTubeTokenManager,
 )
 from postpilot.trace import error_fields, trace
@@ -1505,7 +1506,19 @@ def youtube_import_token(
         raise ConfigError("YouTube client credentials are required")
     with httpx.Client() as client:
         manager = YouTubeTokenManager(settings.youtube, store, client, account)
-        handle = manager.channel_handle(manager.refresh(token))
+        access = manager.refresh(token)
+        try:
+            handle = manager.channel_handle(access)
+        except YouTubeScopeError:
+            # Volodymyr 2026-11-30: youtube.upload cannot read the channel; store the
+            # token and say so, the channel shows on the first upload.
+            store.save(account, "", REFRESH_TOKEN_STORAGE_EXPIRY, token)
+            print(
+                f"{account}: token imported; handle NOT checked (scope youtube.upload "
+                f"cannot read the channel). Make sure you picked {declared.handle} on the "
+                "consent screen; the channel shows on the first upload."
+            )
+            return
     if handle is None or handle.lower() != declared.handle.lower():
         raise ValueError(
             f"{account}: the token belongs to {handle or 'an unknown channel'}, "

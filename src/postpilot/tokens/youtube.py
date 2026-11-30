@@ -14,6 +14,10 @@ class YouTubeRefreshError(RuntimeError):
     pass
 
 
+class YouTubeScopeError(YouTubeRefreshError):
+    """The token works but its scope (youtube.upload) cannot read the channel."""
+
+
 class YouTubeTokenManager:
     def __init__(
         self,
@@ -68,6 +72,10 @@ class YouTubeTokenManager:
                 timeout=30,
                 follow_redirects=False,
             )
+            if response.status_code == 403 and _scope_insufficient(response):
+                raise YouTubeScopeError(
+                    f"{self.provider}: the token scope cannot read the channel"
+                )
             response.raise_for_status()
             payload = response.json()
         except (httpx.HTTPError, httpx.InvalidURL, httpx.StreamError, ValueError):
@@ -82,3 +90,24 @@ class YouTubeTokenManager:
         if not isinstance(handle, str) or not handle:
             return None
         return handle if handle.startswith("@") else f"@{handle}"
+
+
+def _scope_insufficient(response: httpx.Response) -> bool:
+    """Google's 403 for a token whose scope does not cover the call."""
+    try:
+        error = response.json().get("error")
+    except (ValueError, AttributeError):
+        return False
+    if not isinstance(error, dict):
+        return False
+    reasons = [
+        entry.get("reason")
+        for key in ("errors", "details")
+        if isinstance(error.get(key), list)
+        for entry in error[key]
+        if isinstance(entry, dict)
+    ]
+    return (
+        "insufficientPermissions" in reasons
+        or "ACCESS_TOKEN_SCOPE_INSUFFICIENT" in reasons
+    )

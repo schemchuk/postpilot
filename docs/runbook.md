@@ -370,8 +370,10 @@ YouTube brand channel: a local loopback consent (Desktop client from `.env`, PKC
 `access_type=offline`, `prompt=consent select_account`, scope `youtube.upload`); on the consent
 screen pick the brand channel, not `shemchuk`. `youtube-import-token --account <name>` checks the
 handle with `channels.list?mine=true`, which `youtube.upload` does not allow (403
-insufficientPermissions); until the scope question is decided the token is stored directly with
-`TokenStore.save(<account>, ...)` and the channel is checked on the first upload.
+insufficientPermissions). On that 403 the command still stores the token (after a working refresh)
+and prints "handle NOT checked": make sure the brand channel was picked on the consent screen; the
+channel shows on the first upload (Volodymyr 2026-11-30). Any other lookup failure, or a different
+handle when the scope allows the lookup, still refuses the token.
 
 TikTok: the account must be a target user of sandbox `postpilot-test` (developer portal ->
 Sandbox -> Sandbox settings -> Target users -> Add account). `@plitkivtsi` logs in by phone (the

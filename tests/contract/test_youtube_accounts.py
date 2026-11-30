@@ -145,7 +145,7 @@ def test_separate_runs_do_not_share_the_quota_hold():
 # --- Import with --account (ADR 027 decision 4) ---
 
 
-def import_env(monkeypatch, handle, *, projects=None):
+def import_env(monkeypatch, handle, *, projects=None, channels=None):
     monkeypatch.setenv("YOUTUBE_REFRESH_TOKEN", "refresh")
     monkeypatch.setattr(
         tasks.Projects, "load", lambda: projects or Projects((), (ACCOUNT,))
@@ -162,6 +162,8 @@ def import_env(monkeypatch, handle, *, projects=None):
         assert request.url.path == "/youtube/v3/channels"
         assert dict(request.url.params) == {"part": "snippet", "mine": "true"}
         assert request.headers["Authorization"] == "Bearer access"
+        if channels is not None:
+            return channels
         items = [] if handle is None else [{"snippet": {"customUrl": handle}}]
         return httpx.Response(200, json={"items": items})
 
@@ -188,6 +190,66 @@ def test_import_refuses_a_foreign_handle(monkeypatch, handle):
     with pytest.raises(ValueError, match="not @plitkivtsi"):
         tasks.youtube_import_token(settings, Mock(), account=ACCOUNT.name)
     store.save.assert_not_called()
+
+
+SCOPE_403 = {
+    "error": {
+        "code": 403,
+        "message": "Request had insufficient authentication scopes.",
+        "errors": [{"reason": "insufficientPermissions"}],
+        "status": "PERMISSION_DENIED",
+        "details": [{"reason": "ACCESS_TOKEN_SCOPE_INSUFFICIENT"}],
+    }
+}
+
+
+def test_import_stores_with_a_warning_when_the_scope_cannot_read_the_channel(
+    monkeypatch, capsys
+):
+    store, requests = import_env(
+        monkeypatch, None, channels=httpx.Response(403, json=SCOPE_403)
+    )
+    settings = Settings("db", "bot", 1, "key", youtube=CONFIG)
+    tasks.youtube_import_token(settings, Mock(), account=ACCOUNT.name)
+    store.save.assert_called_once_with(
+        ACCOUNT.name, "", REFRESH_TOKEN_STORAGE_EXPIRY, "refresh"
+    )
+    assert len(requests) == 2
+    out = capsys.readouterr().out
+    assert "handle NOT checked" in out and "@plitkivtsi" in out
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(403, json={"error": {"errors": [{"reason": "forbidden"}]}}),
+        httpx.Response(403, text="not json"),
+        httpx.Response(500, json=SCOPE_403),
+    ],
+)
+def test_import_refuses_other_lookup_failures(monkeypatch, response):
+    store, _ = import_env(monkeypatch, None, channels=response)
+    settings = Settings("db", "bot", 1, "key", youtube=CONFIG)
+    with pytest.raises(tasks.YouTubeRefreshError, match="channel lookup failed"):
+        tasks.youtube_import_token(settings, Mock(), account=ACCOUNT.name)
+    store.save.assert_not_called()
+
+
+def test_import_refuses_a_dead_token_before_the_lookup(monkeypatch):
+    real_client = httpx.Client
+    store, requests = import_env(monkeypatch, "@plitkivtsi")
+
+    def route(request):
+        requests.append(request)
+        return httpx.Response(400, json={"error": "invalid_grant"})
+
+    client = real_client(transport=httpx.MockTransport(route))
+    monkeypatch.setattr(tasks.httpx, "Client", lambda: client)
+    settings = Settings("db", "bot", 1, "key", youtube=CONFIG)
+    with pytest.raises(tasks.YouTubeRefreshError, match="refresh failed"):
+        tasks.youtube_import_token(settings, Mock(), account=ACCOUNT.name)
+    store.save.assert_not_called()
+    assert len(requests) == 1
 
 
 @pytest.mark.parametrize("account", ["youtube-unknown", "tiktok-plitkivtsi", "youtube"])
