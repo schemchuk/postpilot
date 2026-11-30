@@ -401,12 +401,18 @@ extra account in `direct` mode has no stored choice, so project items go to its 
 A declared extra TikTok account without a token alerts and gets a renewal prompt; Volodymyr's own `tiktok`
 stays optional. Shared `account_caption()` in `video/label.py` swaps the AI label line for YouTube and TikTok.
 
-**T32d** Network, not name (ADR 027 decision 6). Owner Claude, reviewer Claude (self-review; Codex only if Volodymyr names it).
+**T32d** (DONE 2026-11-30, PR #86) Network, not name (ADR 027 decision 6). Owner Claude, reviewer Claude (self-review; Codex only if Volodymyr names it).
 ADRs: 027 (6).
 Replace literal `"youtube"`/`"tiktok"` checks (`store/repo.py`, `store/project_items.py`,
 `sources/project_release.py`, Telegram labels) with `network_of()`; intake notice names each account handle.
 Accept: grep test or review shows no literal channel check left outside the adapters and config; intake notice
 test for a project with `youtube-plitkivtsi`.
+
+Notes from T32d: the intake notice lists `channel (@handle)` for declared accounts and one title line per
+YouTube account (`youtube` keeps "YouTube title:"). `tests/test_network_not_name.py` fails on a new literal
+`"youtube"`/`"tiktok"` comparison outside channels/, tokens/, video/, projects.py and core/networks.py; four
+kept on purpose name Volodymyr's own account (TikTok choice buttons, draft notice wording, paused check,
+missing own TikTok token). The SQL "publishing has started" check already matched `youtube-%`.
 
 **T32e** Runbook and live accounts for `@plitkivtsi` (ADR 027 decision 4). Owner Claude; Volodymyr runs the
 consents.
