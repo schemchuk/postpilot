@@ -75,3 +75,14 @@
   there. GitHub Projects with "lumara" in the name are to be removed too.
 - 2026-11-18: Umbra deleted from the second HeyGen account; local folders ../lumara and
   ../social_bridge deleted from the laptop on Volodymyr's request.
+
+## Round 5 (2026-11-30): HeyGen pause and Ukrainian cartoons on FB/IG
+- **T32b** (YouTube per account) is deferred.
+- **HeyGen avatar** is paused: no new renders, so no avatar posts on LinkedIn video, FB and IG Reels.
+  Done the same day: workflow `render-video` disabled in GitHub, cron-job.org job 8906015 disabled.
+- **Factory cartoons on FB/IG in Ukrainian:** the same FB page and Instagram account as today (no new accounts).
+  The factory supplies the Ukrainian files (video with Ukrainian voice and Ukrainian caption); postpilot posts
+  them as written. FB and IG get the Ukrainian version instead of the German one; LinkedIn DE, Threads, YouTube
+  and TikTok stay as they are.
+- **No Ukrainian files in a release:** FB and IG skip that cartoon (reason in the intake notice); other channels go on.
+- **AI label under the Ukrainian caption:** Ukrainian + English.

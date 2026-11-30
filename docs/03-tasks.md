@@ -404,6 +404,18 @@ project (channels `youtube-plitkivtsi`, `tiktok-plitkivtsi`, approval `auto`: Vo
 `projects-ok` by Volodymyr. Publishing contract doc: `post_de.txt` holds the text in any language.
 Accept: `check-tokens` green for both accounts; first `hivewood` release published to its channels only.
 
+**T33a** UA assets at intake (ADR 028 decisions 1, 3, 5). Owner Claude, reviewer Claude (self-review).
+ADRs: 028 (1: `video_ua.mp4` + `post_ua.txt` both or neither, optional `cover_ua.png`, limits as DE; 3: no UA pair
+-> FB/IG skipped with the reason in the notice, other channels not held; 5: verbatim); 025 (intake, fingerprints).
+Accept: tests: release with the UA pair is taken in with per-channel files; one UA file alone rejects intake;
+release without UA drops FB/IG only and says why; UA files hash-checked before publishing; no rewrite.
+
+**T33b** FB/IG publish the UA version (ADR 028 decisions 2, 4). Owner Claude, reviewer Claude (self-review).
+ADRs: 028 (2: FB/IG take UA video, caption, cover; all other channels byte-identical to before; 4: UA label);
+024 (cover as thumbnail); T30 AI-label invariant.
+Accept: tests: FB and IG upload the UA video and caption with the UA label; LinkedIn DE, Threads, YouTube,
+TikTok payloads unchanged; T30 table covers the UA label. Publishing contract updated; factory told via handoff.
+
 ## Order
-T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T32e.
+T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T32e. T32b deferred 2026-11-30. T33a -> T33b (after ADR 028 is accepted).
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.
