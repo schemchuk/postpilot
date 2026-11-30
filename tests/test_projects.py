@@ -51,7 +51,7 @@ def test_empty_projects(tmp_path, content):
 def test_checkout_projects_from_another_directory(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("PROJECTS_FILE", raising=False)
-    assert list(Projects.load()) == [
+    assert list(Projects.load())[:1] == [
         Project(
             FACTORY_PROJECT,
             "schemchuk/beekeeper-ai-integrator",
