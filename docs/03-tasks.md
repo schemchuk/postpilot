@@ -359,7 +359,7 @@ reorder of `channels`, whitespace/comment change, missing base); test that the s
 project and field; CI job checked live once on a throwaway PR that adds a channel (fails without the label,
 passes after Volodymyr adds it), PR closed unmerged.
 
-**T32a** Accounts in `config/projects.toml` (ADR 027 decisions 1-3, 8). Owner Claude, reviewer Codex.
+**T32a** (DONE 2026-11-30, PR #80) Accounts in `config/projects.toml` (ADR 027 decisions 1-3, 8). Owner Claude, reviewer Claude (self-review).
 ADRs: 027 (1: extra account = channel `<network>-<account>`, `youtube`/`tiktok` unchanged; 2: `[accounts.*]`
 with `network`, `handle`, optional `default_title`, `category`, `ai_label`, key must start with its network;
 3: an extra account only for projects that list it, never in S1/S3 sets; 8: a new or changed account is a
@@ -370,7 +370,7 @@ channels may name a declared account; unknown names still fail. (3) `network_of(
 Accept: tests for valid and invalid accounts (bad key, network mismatch, unknown project channel, duplicate),
 implicit accounts, widenings incl. a new account; current `projects.toml` loads unchanged; no behaviour change.
 
-**T32b** YouTube per account (ADR 027 decisions 4-7). Owner Claude, reviewer Codex.
+**T32b** YouTube per account (ADR 027 decisions 4-7). Owner Claude, reviewer Claude (self-review; Codex only if Volodymyr names it).
 ADRs: 027 (4: token provider = channel name, shared client, import with `--account` refuses a token whose
 `channels.list?mine=true` handle differs, `check-tokens` per account; 5: default title, category, AI label line
 per account, text verbatim; 6: adapter takes the account, one adapter per declared unpaused account with a
@@ -380,7 +380,7 @@ Accept: tests: two YouTube adapters publish to their own tokens and default titl
 byte-identical to before; import refuses a foreign handle; quota hold spans accounts; AI label table (T30)
 covers the account label; `youtube-plitkivtsi` not used by S3.
 
-**T32c** TikTok per account (ADR 027 decisions 4-6). Owner Claude, reviewer Codex.
+**T32c** TikTok per account (ADR 027 decisions 4-6). Owner Claude, reviewer Claude (self-review; Codex only if Volodymyr names it).
 ADRs: 027 (4: token per account, rotation per account, `/renew` names the account, signed state carries the
 provider, import checks `user/info`; 5: AI label per account, creator info and per-item settings per (item,
 channel), `TIKTOK_MODE` global); 026 (decision 5).
@@ -389,7 +389,7 @@ renewal prompts name the handle.
 Accept: tests: two TikTok accounts refresh and rotate independently; `/renew` for `tiktok-plitkivtsi` writes
 only its token; migration up/down; `tiktok` behaviour unchanged.
 
-**T32d** Network, not name (ADR 027 decision 6). Owner Claude, reviewer Codex.
+**T32d** Network, not name (ADR 027 decision 6). Owner Claude, reviewer Claude (self-review; Codex only if Volodymyr names it).
 ADRs: 027 (6).
 Replace literal `"youtube"`/`"tiktok"` checks (`store/repo.py`, `store/project_items.py`,
 `sources/project_release.py`, Telegram labels) with `network_of()`; intake notice names each account handle.
@@ -400,7 +400,7 @@ test for a project with `youtube-plitkivtsi`.
 consents.
 Runbook: brand channel consent (pick the channel on the consent screen), second TikTok account login, import
 with `--account`, `check-tokens`. Then a separate PR adds `[accounts.*]` for `@plitkivtsi` and the `hivewood`
-project (channels `youtube-plitkivtsi`, `tiktok-plitkivtsi`, approval `tap` unless Volodymyr says `auto`),
+project (channels `youtube-plitkivtsi`, `tiktok-plitkivtsi`, approval `auto`: Volodymyr's OK 2026-11-30),
 `projects-ok` by Volodymyr. Publishing contract doc: `post_de.txt` holds the text in any language.
 Accept: `check-tokens` green for both accounts; first `hivewood` release published to its channels only.
 

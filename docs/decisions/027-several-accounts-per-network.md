@@ -114,8 +114,8 @@ Facts that limit the design:
 - All YouTube accounts share 100 uploads per day; at today's volume (at most a few per day) that is far.
 - A second TikTok account needs the same public/private choice as the first until the audit.
 - Adding the `hivewood` project itself is a separate `projects.toml` change after T32a-d: channels
-  `youtube-plitkivtsi` and `tiktok-plitkivtsi` only (Volodymyr, 2026-11-30); approval `tap` unless he says
-  `auto` for it (ADR 025 needs an explicit OK for `auto`).
+  `youtube-plitkivtsi` and `tiktok-plitkivtsi` only (Volodymyr, 2026-11-30); approval `auto` (Volodymyr's explicit
+  OK, 2026-11-30, as ADR 025 requires).
 
 ## Tasks (each one PR, details in 03-tasks)
 
