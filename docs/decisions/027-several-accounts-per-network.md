@@ -129,3 +129,15 @@ Facts that limit the design:
   network; intake notice names handles.
 - T32e Runbook: consent for a brand channel and a second TikTok account; Volodymyr runs both consents for
   `@plitkivtsi`, then the `hivewood` project entry (separate PR, `projects-ok`).
+
+## Amendment 2026-11-30 (Volodymyr)
+
+`hivewood` also publishes to `instagram` and `facebook`, the same Facebook page and Instagram account
+the `beekeeper` project uses. This replaces "publishes publicly only to its own YouTube and TikTok" above
+for these two networks; YouTube and TikTok stay `@plitkivtsi` only. ADR 028 applies unchanged: FB/IG take
+`video_ua.mp4` + `post_ua.txt` (and `cover_ua.png` or `cover.png`) and skip a release without them, so
+hivewood adds the UA pair to its releases (Volodymyr's choice over a per-project language switch).
+Both projects count separately against their own `max_per_day`.
+
+Amendment 2026-12-01 (Volodymyr): hivewood releases daily, sometimes two or more a day, so its
+`max_per_day` goes from 1 to 3; items over the limit still wait for the next Berlin day (ADR 025).
