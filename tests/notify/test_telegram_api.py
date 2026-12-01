@@ -245,3 +245,17 @@ def test_tiktok_draft_notice_preserves_caption_within_message_limit(caption):
         if note:
             assert messages.pop() == note
         assert "".join(messages[1:]) == caption
+
+
+@pytest.mark.parametrize("caption", ["", "Hallo", "a" * 5000])
+def test_tiktok_draft_notice_has_open_button_on_first_message_only(caption):
+    api = Mock()
+    Notifier(api, 1).send_tiktok_draft(caption, channel="tiktok-x (@x)")
+    calls = api.send_message.call_args_list
+    button = {
+        "inline_keyboard": [[{"text": "Open TikTok", "url": "https://www.tiktok.com/"}]]
+    }
+    assert calls[0].args[2] == button
+    assert calls[0].args[1].startswith("tiktok-x (@x): in your TikTok inbox")
+    assert all(len(call.args) == 2 for call in calls[1:])
+    assert (len(calls) > 1) == (len(caption) > 4000)

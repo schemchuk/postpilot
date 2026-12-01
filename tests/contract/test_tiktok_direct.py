@@ -29,6 +29,10 @@ CREATOR = {
 }
 REEL = ReelVideo(b"video", "Beschreibung", 60, False, tiktok=TikTokChoice("SELF_ONLY"))
 
+OPEN_TIKTOK = {
+    "inline_keyboard": [[{"text": "Open TikTok", "url": "https://www.tiktok.com/"}]]
+}
+
 
 @pytest.mark.parametrize(
     "override",
@@ -215,6 +219,7 @@ def test_project_without_choice_goes_to_inbox_and_caption_is_available(ref, capt
             1,
             "tiktok: no TikTok choice by release time, sent to your TikTok inbox. "
             f"Finish in the TikTok app.\nCaption to copy:\n{caption}{note}",
+            OPEN_TIKTOK,
         )
     assert paths == (
         ["/v2/post/publish/status/fetch/"]
@@ -378,7 +383,10 @@ def test_direct_telegram_result(monkeypatch, outcome, caption, expected):
             ),
         )
         tasks.publish_reels(settings, Mock())
-    api.send_message.assert_called_once_with(1, expected)
+    api.send_message.assert_called_once()
+    assert api.send_message.call_args.args[:2] == (1, expected)
+    if outcome == "published" and "inbox" in expected:
+        assert api.send_message.call_args.args[2] == OPEN_TIKTOK
 
 
 @pytest.mark.parametrize("choice_offset", [-1, None, 1])
