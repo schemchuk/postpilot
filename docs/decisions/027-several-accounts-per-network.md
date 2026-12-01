@@ -138,3 +138,6 @@ for these two networks; YouTube and TikTok stay `@plitkivtsi` only. ADR 028 appl
 `video_ua.mp4` + `post_ua.txt` (and `cover_ua.png` or `cover.png`) and skip a release without them, so
 hivewood adds the UA pair to its releases (Volodymyr's choice over a per-project language switch).
 Both projects count separately against their own `max_per_day`.
+
+Amendment 2026-12-01 (Volodymyr): hivewood releases daily, sometimes two or more a day, so its
+`max_per_day` goes from 1 to 3; items over the limit still wait for the next Berlin day (ADR 025).
