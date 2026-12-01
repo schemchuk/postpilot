@@ -443,6 +443,14 @@ ADRs: 028 (2: FB/IG take UA video, caption, cover; all other channels byte-ident
 Accept: tests: FB and IG upload the UA video and caption with the UA label; LinkedIn DE, Threads, YouTube,
 TikTok payloads unchanged; T30 table covers the UA label. Publishing contract updated; factory told via handoff.
 
+**T34** TikTok draft notice gets an "Open TikTok" button (Volodymyr 2026-12-01). Owner Claude, reviewer Claude (self-review).
+The Content Posting API inbox upload returns only a publish_id: TikTok gives no URL for one draft, it lives
+in the app's inbox notification. The notice's first message carries a URL button `https://www.tiktok.com/`
+(opens the TikTok app on the phone), so the draft is two taps away. Telegram buttons take only http(s)/tg URLs.
+ADRs: 026 (draft mode, caption to copy unchanged); 027 decision 5 (notice names the account handle).
+Accept: tests: the first message of every TikTok draft notice (short, split, no caption) has the button;
+the text of every message is unchanged; later messages of a split notice have no button.
+
 ## Order
-T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b).
+T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34.
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.

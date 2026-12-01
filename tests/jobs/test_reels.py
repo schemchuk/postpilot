@@ -628,7 +628,15 @@ def test_tiktok_workflow_reports_caption_from_own_and_factory_adapters(
     result = f"Caption to copy:\n{caption}" if caption else "No caption."
     if len(caption) > 2200:
         result += f"\nCaption is {len(caption)} chars, TikTok allows 2200."
-    telegram.send_message.assert_called_once_with(1, f"{heading}\n{result}")
+    telegram.send_message.assert_called_once_with(
+        1,
+        f"{heading}\n{result}",
+        {
+            "inline_keyboard": [
+                [{"text": "Open TikTok", "url": "https://www.tiktok.com/"}]
+            ]
+        },
+    )
 
 
 def test_project_daily_notices_are_deduplicated_on_berlin_day(monkeypatch, settings):
