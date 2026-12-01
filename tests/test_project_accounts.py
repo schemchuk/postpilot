@@ -1,7 +1,14 @@
+from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import Mock
+from uuid import uuid4
 
 import pytest
 
+from postpilot.core.models import Item
+from postpilot.core.publisher import Publisher
+from postpilot.core.states import ItemState
 from postpilot.projects import (
     IMPLICIT_ACCOUNTS,
     Account,
@@ -10,6 +17,7 @@ from postpilot.projects import (
     network_of,
     widenings,
 )
+from postpilot.store.project_items import ProjectItem
 
 ROOT = Path(__file__).resolve().parents[1]
 YOUTUBE = """\
@@ -202,3 +210,41 @@ ACCOUNT = Account("youtube-plitkivtsi", "youtube", "@plitkivtsi")
 )
 def test_account_widenings(base, head, changes):
     assert widenings(Projects((), base), Projects((), head)) == changes
+
+
+def test_project_account_channels_publish(tmp_path):
+    # Accounts beside the implicit ones (ADR 027) are not in CHANNEL_NAMES.
+    now = datetime(2026, 12, 1, 17, tzinfo=UTC)
+    projects = load(tmp_path, YOUTUBE + TIKTOK + PROJECT + 'approval = "auto"\n')
+    project = projects.get("hivewood")
+    assert project is not None
+    reel = ProjectItem(
+        "clip", now, False, "text", "thread", {}, 10, project=project.key
+    )
+    item = Item(uuid4(), "project", ItemState.APPROVED, now, now, None, now)
+    repo = Mock(
+        get_item=Mock(return_value=item),
+        transition=Mock(return_value=replace(item, state=ItemState.PUBLISHING)),
+        get_variants=Mock(return_value=[]),
+        list_publications=Mock(return_value=[]),
+        finish_publishing=Mock(return_value=False),
+    )
+    channels = []
+    for name in ("youtube-plitkivtsi", "tiktok-plitkivtsi", "youtube", "threads"):
+        channel = Mock()
+        channel.name = name
+        channels.append(channel)
+    publisher = Publisher(
+        repo,
+        [],
+        projects=projects,
+        project_channels=channels,
+        project_item=lambda _: reel,
+        project_published_today=Mock(return_value=0),
+        now=lambda: now,
+    )
+    publisher._send = Mock(return_value="remote")
+    assert set(publisher.publish_item(item.id).channels) == {
+        "youtube-plitkivtsi",
+        "tiktok-plitkivtsi",
+    }
