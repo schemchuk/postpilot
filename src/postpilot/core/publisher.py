@@ -26,7 +26,7 @@ from postpilot.core.approval import (
 )
 from postpilot.core.models import Item, PublicationStatus, Variant
 from postpilot.core.states import IllegalTransition, ItemState
-from postpilot.projects import CHANNEL_NAMES, POST_CHANNELS, Projects
+from postpilot.projects import POST_CHANNELS, Projects
 from postpilot.store.project_items import ProjectItem, ProjectItemStore
 from postpilot.store.repo import Claim, ItemRepo, LostPublicationClaim
 from postpilot.trace import describe_error, error_fields, trace
@@ -151,7 +151,7 @@ class Publisher:
                             and not (logical == "threads" and scheduled.threads_skipped)
                         )
                     )
-                    for name in CHANNEL_NAMES[logical]
+                    for name in self.projects.channel_names(logical)
                 }
                 excluded = set(PAUSED_CHANNELS) | {
                     channel.name for channel in channels if channel.name not in allowed
