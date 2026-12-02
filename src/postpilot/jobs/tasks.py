@@ -982,6 +982,7 @@ def _generate_weekly(
     name: str,
     url: str,
     allowed: bool,
+    warnings: list[str] | None = None,
 ) -> tuple[str, str] | str:
     try:
         response = model.complete(system, generation_message(payload), _DRAFT_SCHEMA)
@@ -1009,10 +1010,25 @@ def _generate_weekly(
     trace("draft-weekly", "generated", de_chars=len(texts[0]), ua_chars=len(texts[1]))
     for index, (lang, model_lang) in enumerate((("de", "de"), ("ua", "uk"))):
         try:
-            texts[index] = humanize_post(model, texts[index], model_lang, payload)
+            # ADR 021 amendment 2026-12-02: the reviewer is a soft gate for S1 too.
+            humanized = humanize_post(
+                model, texts[index], model_lang, payload, soft=True
+            )
         except Exception:  # noqa: BLE001 - keep model errors out of job alerts
             raise _WeeklyGenerationError(f"humanizer ({lang})") from None
-        trace("draft-weekly", "humanized", lang=lang, chars=len(texts[index]))
+        texts[index] = humanized.text
+        if humanized.soft_score is not None and warnings is not None:
+            warnings.append(
+                f"Humanizer {lang.upper()}: not passed "
+                f"(score {humanized.soft_score}), check the text"
+            )
+        trace(
+            "draft-weekly",
+            "humanized",
+            lang=lang,
+            chars=len(texts[index]),
+            soft_score=humanized.soft_score,
+        )
     _check_weekly_lengths(texts)
     return texts[0], texts[1]
 
@@ -1081,13 +1097,22 @@ def _weekly_links(
 
 
 def _weekly_preview(
-    notifier: Notifier, repo: ItemRepo, item: Item, row: WeeklyDraft
+    notifier: Notifier,
+    repo: ItemRepo,
+    item: Item,
+    row: WeeklyDraft,
+    warnings: list[str] | None = None,
 ) -> None:
     source = row.facts.get("source_details")
+    if warnings is None:
+        stored = row.facts.get("humanizer_warnings")
+        warnings = [str(line) for line in stored] if isinstance(stored, list) else []
     notifier.send_preview(
         item,
         repo.get_variants(item.id),
-        source_details=source if isinstance(source, str) else "",
+        source_details="\n".join(
+            (source if isinstance(source, str) else "", *warnings)
+        ).strip(),
     )
 
 
@@ -1100,6 +1125,7 @@ def _regenerate_weekly(
     item_id: UUID,
 ) -> None:
     row = None
+    warnings: list[str] | None = None
     awaiting, draft = ItemState.AWAITING_APPROVAL, ItemState.DRAFT
     step = "stored facts"
     alert = None
@@ -1146,8 +1172,9 @@ def _regenerate_weekly(
                     url = f"https://github.com/{settings.github_owner}/{row.repo}"
                 allowed = facts["link_allowed"] is True
                 step = "generation"
+                warnings = []
                 result = _generate_weekly(
-                    model, system, payload, row.repo, url, allowed
+                    model, system, payload, row.repo, url, allowed, warnings
                 )
                 if isinstance(result, str):
                     raise _WeeklyGenerationError("model skip")
@@ -1180,7 +1207,7 @@ def _regenerate_weekly(
             except TelegramError:
                 logger.warning("Regeneration alert failed (TelegramError)")
         if row is not None:
-            _weekly_preview(notifier, repo, item, row)
+            _weekly_preview(notifier, repo, item, row, warnings)
         else:
             notifier.send_preview(item, repo.get_variants(item.id))
     except Exception as error:  # noqa: BLE001 - allow the poll to handle other updates
@@ -1293,6 +1320,7 @@ def draft_weekly(settings: Settings, conn: Connection[TupleRow]) -> None:
             if series.total_parts is not None:
                 source += f"/{series.total_parts}"
         payload: dict[str, object]
+        warnings: list[str] = []
         try:
             if planned is not None:
                 assert series is not None
@@ -1350,7 +1378,7 @@ def draft_weekly(settings: Settings, conn: Connection[TupleRow]) -> None:
                 assert api_key
                 model = ClaudeClient(api_key)
                 result = _generate_weekly(
-                    model, system, payload, name, url, safety.allowed
+                    model, system, payload, name, url, safety.allowed, warnings
                 )
         except _WeeklyGenerationError as error:
             trace("draft-weekly", "generation-failed", step=str(error))
@@ -1384,6 +1412,8 @@ def draft_weekly(settings: Settings, conn: Connection[TupleRow]) -> None:
         )
         source_details = f"{source} · {len(commits)} commits · {link_status}"
         facts["source_details"] = source_details
+        if warnings:
+            facts["humanizer_warnings"] = warnings
         repo = ItemRepo(conn)
         with conn.transaction():
             item = weekly.create_drafted(
@@ -1409,7 +1439,7 @@ def draft_weekly(settings: Settings, conn: Connection[TupleRow]) -> None:
         notifier.send_preview(
             item,
             repo.get_variants(item.id),
-            source_details=source_details,
+            source_details="\n".join((source_details, *warnings)),
         )
         trace("draft-weekly", "preview-sent", item=item.id)
         print(f"draft-weekly: drafted {name} for week {week}")
