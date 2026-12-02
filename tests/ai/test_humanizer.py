@@ -159,3 +159,11 @@ def test_only_own_video_messages_include_author_wording():
     assert block in rewrite_s3 and block in review_s3
     assert "AUTHOR'S OWN WORDING" not in rewrite_s1
     assert "AUTHOR'S OWN WORDING" not in review_s1
+
+
+def test_cyrillic_name_in_german_post_asks_for_transliteration():
+    # 2026-12-02: hivewood's show name "Плітківці" kept the German weekly draft failing for 3 rounds.
+    candidate = DE.replace("den Test", "die Serie Плітківці")
+    issues = rule_check(DE, candidate, "de")
+    assert any("Latin transliteration" in issue for issue in issues)
+    assert "Latin transliteration" in HUMANIZE_SYSTEM_PROMPT
