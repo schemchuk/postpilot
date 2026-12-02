@@ -67,7 +67,10 @@ def rule_check(original: str, text: str, lang: str) -> list[str]:
     prose = _URL.sub("", text)
     has_cyrillic = bool(_CYRILLIC.search(text))
     if lang == "de" and has_cyrillic:
-        issues.append("Post must be written in German and contains Cyrillic text.")
+        issues.append(
+            "Post must be written in German and contains Cyrillic text. "
+            "Write Cyrillic names in Latin transliteration (Плітківці -> Plitkivtsi)."
+        )
     if lang == "uk" and (not has_cyrillic or re.search(r"[ыэъЫЭЪ]", text)):
         issues.append(
             "Post must be written in Ukrainian without Russian-only letters (ы, э, ъ)."

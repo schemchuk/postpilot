@@ -86,7 +86,7 @@ prompt) можна лишати англійською, як прийнято в
 7. Вихід — строго JSON за схемою:
 - decision: "post" або "skip"
 - repo: назва обраного репозиторію ("" якщо skip)
-- post_de: готовий пост німецькою з хештегами ("" якщо skip)
+- post_de: готовий пост німецькою з хештегами ("" якщо skip); кириличні назви в ньому пиши латиницею (Плітківці -> Plitkivtsi)
 - post_uk: готовий пост українською з хештегами ("" якщо skip)
 - reason: одне речення, чому обрано цей проєкт або чому skip
 """
@@ -136,6 +136,7 @@ and no em or en dashes.
 6. Форматування: прості емодзі (1-3), великі літери для акценту. ЗАБОРОНЕНО: HTML, markdown.
 
 7. Хештеги: 4-6, одне слово; у post_de німецькою/англійською, у post_uk українською/англійською.
+   У post_de кириличні назви пиши латиницею (Плітківці -> Plitkivtsi).
 
 8. post_uk — НЕ дослівний переклад post_de: той самий зміст природною українською мовою; технічні терміни
    можна лишати англійською.
@@ -179,6 +180,8 @@ phrasing (including in translation) wherever the hard rules allow.
 
 HARD RULES (never break)
 - Keep the language of the draft (German stays German, Ukrainian stays Ukrainian).
+- A German post contains no Cyrillic letters: write Cyrillic names in Latin transliteration
+(Плітківці -> Plitkivtsi). This is the only allowed change to a name.
 - Keep every fact, number, project and product name, and the "Teil N" / "Частина N" series marker if
 present.
 - Do not add any fact, number, tool, result, time span, plan or claim that is neither in the draft nor in
