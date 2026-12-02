@@ -912,3 +912,30 @@ def test_draft_traces_steps_without_post_text(job, capsys, in_series):
         for line in text.splitlines():
             assert line not in out
     assert "fixture" not in out
+
+
+REJECTED = json.dumps(
+    {"ai_score": 5, "passed": False, "issues": ["Stiff"], "unsupported_facts": []}
+)
+SOFT_WARNING = "Humanizer {}: not passed (score 5), check the text"
+
+
+def test_reviewer_rejection_still_drafts_with_warning(job):
+    # ADR 021 amendment 2026-12-02: S1 uses the soft humanizer gate.
+    script(job, None, *([DE, REJECTED] * 3), UA, VERDICT)
+    run(job)
+    facts = job.weekly.create_drafted.call_args.args[4]
+    assert facts["humanizer_warnings"] == [SOFT_WARNING.format("DE")]
+    assert SOFT_WARNING.format("DE") in job.messages[0]
+    assert SOFT_WARNING.format("UA") not in job.messages[0]
+
+
+def test_regenerate_shows_fresh_soft_warning(regeneration):
+    job = regeneration
+    job.row.facts["humanizer_warnings"] = [SOFT_WARNING.format("DE")]
+    script(job, None, DE, VERDICT, *([UA, REJECTED] * 3))
+    poll(job)
+    assert job.variants == {"de": DE, "ua": UA}
+    preview = next(m for m in job.messages if "Source: alpha" in m)
+    assert SOFT_WARNING.format("UA") in preview
+    assert SOFT_WARNING.format("DE") not in preview

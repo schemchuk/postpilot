@@ -90,3 +90,21 @@ Host of the receiver (needs an account in your name; free tier is enough):
 - Fewer Actions runs (hourly cron instead of every 5 minutes).
 - S3 posts may reach the preview with a humanizer warning; Volodymyr decides.
 - Interim until T23b ships: a press survives only if a run fetches it within ~1.5 minutes.
+
+## Amendment 2026-12-02: soft gate for weekly posts (S1)
+
+Status: ACCEPTED (Volodymyr, 2026-12-02)
+
+`draft-weekly` failed on 2026-12-02 twice. First a deterministic cause (fixed in PR #96): hivewood's
+README names the show «Плітківці», the German draft kept the Cyrillic name and the rule check rejected it
+in all three rounds, while the reviewer passed round 3. After that fix, a local repro and a rerun showed
+the reviewer itself is unstable on the same material: one German run passed round 3 with score 3, the next
+scored 3 and still answered `passed: false`; the rerun then failed on the Ukrainian text. A hard gate turns
+that noise into a missing weekly post.
+
+Decision: decision 5 applies to S1 too. `draft-weekly` and Regenerate call the humanizer in soft mode. The
+rule check stays hard (no Cyrillic in German, URLs, hashtags, length, markers); only the reviewer's verdict
+is soft. A rule-clean candidate that the reviewer did not pass goes to the preview with the line
+`Humanizer DE|UA: not passed (score N), check the text`; the lines are stored in the weekly facts
+(`humanizer_warnings`) so a resent preview shows them. Volodymyr approves, regenerates or rejects as
+before. Nothing is published without his Approve.
