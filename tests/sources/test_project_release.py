@@ -117,7 +117,7 @@ def load(files, project=PROJECT, duration=12):
         ({"release_at": "soon"}, "explicit offset"),
         ({"release_at": "2026-11-27T08:00:00"}, "explicit offset"),
         ({"release_at": "2026-11-27T08:00:00+01:99"}, "explicit offset"),
-        ({"release_at": "2026-11-27T06:59:59Z"}, "within 1 hour"),
+        ({"release_at": "2026-11-27T01:59:59Z"}, "within 6 hours"),
         ({"release_at": "2027-02-01T08:00:00Z"}, "60 days"),
         ({"channels": []}, "non-empty list"),
         ({"channels": None}, "non-empty list"),
@@ -130,6 +130,11 @@ def load(files, project=PROJECT, duration=12):
 def test_manifest_rejects_invalid_fields(fields, error):
     with pytest.raises(Rejected, match=error):
         load(release_files(MANIFEST | fields))
+
+
+def test_manifest_accepts_release_up_to_six_hours_late():
+    item, _ = load(release_files(MANIFEST | {"release_at": "2026-11-27T02:00:00Z"}))
+    assert item.release_at == datetime(2026, 11, 27, 2, tzinfo=UTC)
 
 
 @pytest.mark.parametrize("key", MANIFEST.keys())

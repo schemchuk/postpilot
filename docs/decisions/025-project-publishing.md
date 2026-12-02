@@ -63,7 +63,7 @@ the AI label, and nothing central enforces approval.
      ```
      `ai` is required (no default). `channels` must be a subset of the project's allowlisted channels and
      defaults to all of them that fit the kind. `release_at` needs an offset; the window is as in ADR 024
-     (not more than 1 hour in the past, at most 60 days ahead).
+     (not more than 6 hours in the past since the 2026-12-02 amendment, at most 60 days ahead).
    - `post_de.txt` (required, UTF-8, as written), `post_threads.txt` (optional, at most 500 chars),
      same rules as ADR 024 decision 6.
    - `reel`: `video.mp4` (3-90 s, max 100 MB) and `cover.png`, required.
@@ -151,3 +151,12 @@ The scan runs at the start of every `publish-reels` run, scheduled every 15 minu
 It fingerprints asset metadata from the release list, so unchanged releases require no
 asset downloads. Rejection notices are deduplicated by project, tag and fingerprint.
 The workflow rename is deferred to T27e. Support for `post` tags is deferred to T27c.
+
+## Amendment 2026-12-02: 6-hour past window
+
+hivewood published `reel/003-20261202` at 17:02 UTC with `release_at` 17:00 UTC. The 17:01
+scan ran before the release existed and the next scan came more than an hour after `release_at`,
+so the release was rejected and never posted. Factories release at or just before `release_at`
+and scans can lag up to an hour, so a 1-hour window races them. `release_at` may now be up to
+6 hours in the past (Volodymyr's OK in chat, 2026-12-02). A release older than that is still
+rejected, so a long outage does not post stale episodes.
