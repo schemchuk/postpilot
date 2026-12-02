@@ -48,7 +48,7 @@ exactly the keys below. Duplicate keys and unknown keys are rejected.
 | `ai` | Yes | JSON boolean `true` or `false`. Set it to `true` for AI-generated media. |
 | `channels` | No | Non-empty array of distinct channel name strings. Each must be allowed by the project and supported for the kind. If omitted, all project channels supported for the kind are selected. |
 
-Required fields have no defaults. At intake, `release_at` may be up to 1 hour
+Required fields have no defaults. At intake, `release_at` may be up to 6 hours
 in the past or 60 days ahead, inclusive. The window is measured against the
 intake run's clock. Telegram shows the scheduled time in Berlin time.
 

@@ -67,8 +67,10 @@ def _release_time(value: object, now: datetime) -> datetime:
         release_at = None
     if release_at is None:
         raise Rejected("release_at must be ISO 8601 with an explicit offset")
-    if not now - timedelta(hours=1) <= release_at <= now + timedelta(days=60):
-        raise Rejected("release_at must be within 1 hour in the past and 60 days ahead")
+    if not now - timedelta(hours=6) <= release_at <= now + timedelta(days=60):
+        raise Rejected(
+            "release_at must be within 6 hours in the past and 60 days ahead"
+        )
     return release_at
 
 
