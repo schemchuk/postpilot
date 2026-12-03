@@ -16,6 +16,7 @@ from postpilot.core.models import (
     Variant,
 )
 from postpilot.core.tiktok import TikTokSelection, TikTokToggle
+from postpilot.notify.handles import tiktok_open
 from postpilot.video.publications import LINKEDIN_VIDEO_CHANNELS
 from postpilot.video.store import VideoRender
 from postpilot.video.tiktok import CreatorInfo
@@ -24,8 +25,6 @@ _MESSAGE_LIMIT = 4096
 _VIDEO_LIMIT = 50_000_000
 _BOT_URL = "https://api.telegram.org/bot"
 _FILE_URL = "https://api.telegram.org/file/bot"
-# T34: TikTok gives no URL for one inbox draft; this opens the app on a phone.
-_TIKTOK_OPEN = [[{"text": "Open TikTok", "url": "https://www.tiktok.com/"}]]
 
 
 class TelegramError(RuntimeError):
@@ -529,8 +528,14 @@ class Notifier:
             self.api.send_message(self.chat_id, _truncate(text))
 
     def send_tiktok_draft(
-        self, caption: str, *, fallback: bool = False, channel: str = "tiktok"
+        self,
+        caption: str,
+        *,
+        fallback: bool = False,
+        channel: str = "tiktok",
+        handle: str | None = None,
     ) -> None:
+        open_rows = tiktok_open(handle)
         heading = (
             f"{channel}: no TikTok choice by release time, sent to your TikTok inbox. "
             "Finish in the TikTok app."
@@ -538,7 +543,7 @@ class Notifier:
             else f"{channel}: in your TikTok inbox, finish in the TikTok app."
         )
         if not caption:
-            self.send_alert(f"{heading}\nNo caption.", extra_rows=_TIKTOK_OPEN)
+            self.send_alert(f"{heading}\nNo caption.", extra_rows=open_rows)
             return
         note = (
             f"Caption is {len(caption)} chars, TikTok allows 2200."
@@ -550,10 +555,10 @@ class Notifier:
         if note:
             message += f"\n{note}"
         if len(message.encode("utf-16-le")) // 2 <= _MESSAGE_LIMIT:
-            self.send_alert(message, extra_rows=_TIKTOK_OPEN)
+            self.send_alert(message, extra_rows=open_rows)
             return
 
-        self.send_alert(heading, extra_rows=_TIKTOK_OPEN)
+        self.send_alert(heading, extra_rows=open_rows)
         start = size = 0
         for index, character in enumerate(caption):
             width = 2 if ord(character) > 0xFFFF else 1

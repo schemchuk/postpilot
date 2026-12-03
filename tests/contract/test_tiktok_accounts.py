@@ -346,13 +346,24 @@ def test_adapter_refuses_a_youtube_account():
 def test_draft_notice_names_the_account():
     api = Mock()
     Notifier(api, 1).send_tiktok_draft(
-        "text", channel="tiktok-plitkivtsi (@plitkivtsi)"
+        "text", channel="tiktok-plitkivtsi (tiktok.com/@plitkivtsi)"
     )
     assert api.send_message.call_args.args[1].startswith(
-        "tiktok-plitkivtsi (@plitkivtsi): in your TikTok inbox"
+        "tiktok-plitkivtsi (tiktok.com/@plitkivtsi): in your TikTok inbox"
     )
     Notifier(api, 1).send_tiktok_draft("text")
     assert api.send_message.call_args.args[1].startswith("tiktok: in your TikTok inbox")
+
+
+def test_draft_button_opens_the_account_profile():
+    # A bare @handle in Telegram text links to a Telegram user that does not exist.
+    api = Mock()
+    Notifier(api, 1).send_tiktok_draft("text", channel="x", handle="@plitkivtsi")
+    button = api.send_message.call_args.args[2]["inline_keyboard"][0][0]
+    assert button["url"] == "https://www.tiktok.com/@plitkivtsi"
+    Notifier(api, 1).send_tiktok_draft("text")
+    button = api.send_message.call_args.args[2]["inline_keyboard"][0][0]
+    assert button["url"] == "https://www.tiktok.com/"
 
 
 # --- Routing in publish-reels and check-tokens ---
@@ -444,5 +455,5 @@ def test_check_tokens_prompts_renewal_for_a_missing_account_token(monkeypatch):
         ACCOUNT.name
     ]
     alert, prompt = [c.args for c in api.send_message.call_args_list]
-    assert alert[1] == "tiktok-plitkivtsi (@plitkivtsi): token missing"
+    assert alert[1] == "tiktok-plitkivtsi (tiktok.com/@plitkivtsi): token missing"
     assert prompt[1].startswith("Renew TikTok @plitkivtsi token.")

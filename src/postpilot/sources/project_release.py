@@ -18,6 +18,7 @@ from postpilot.core.limits import (
     REELS_MIN_DURATION,
 )
 from postpilot.core.networks import network_of
+from postpilot.notify.handles import account_label
 from postpilot.notify.telegram import Notifier, TelegramError, tiktok_preview
 from postpilot.projects import CHANNEL_NAMES, POST_CHANNELS, Project, Projects
 from postpilot.sources.release_assets import (
@@ -368,7 +369,7 @@ def _channel_label(channel: str, projects: Projects) -> str:
     account = projects.account(channel)
     if account is None or account.handle is None:
         return channel
-    return f"{channel} ({account.handle})"
+    return account_label(channel, account.network, account.handle)
 
 
 def _notice(
