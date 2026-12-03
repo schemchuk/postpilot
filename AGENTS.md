@@ -26,9 +26,15 @@ with separate credentials. Every post is previewed and approved in Telegram befo
 Prior art (learn from it, do not copy blindly):
 - `work_in_Linkedin` — the former LinkedIn agent (Python, systemd). Removed 2026-11-21 (ADR 018
   amendment): GitHub repo private + archived, local backup `~/backups/work_in_Linkedin-2026-11-21.tar.gz`.
-- `../handmake` — process only (spec-driven gates, ADRs, STATUS.md handoff). Take NO code, assets,
+- `../../../handmake` — process only (spec-driven gates, ADRs, STATUS.md handoff). Take NO code, assets,
   accounts or secrets from it: they belong to someone else's accounts. Only Volodymyr's own GitHub
   access is shared.
+
+## Team
+Lives in `~/VS_Code_projects/studio/team/postpilot` since 2026-12-03 (the old path is a
+symlink). Part of the studio team led by the producer (`../producer`): postpilot is built to
+be directed by it, the order of its work follows the producer's needs, and the producer may
+change this repo by its rules and gates (his word, 2026-12-03).
 
 ## Project constraints
 - Channels are pluggable: nothing in the core depends on a specific network.
