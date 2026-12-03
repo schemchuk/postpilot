@@ -432,9 +432,9 @@ def test_notice_names_each_youtube_account_by_network():
 
     notice = _notice(project, reel, "new", projects)
 
-    assert "Channels: youtube, youtube-plitkivtsi (@plitkivtsi)" in notice
+    assert "Channels: youtube, youtube-plitkivtsi (youtube.com/@plitkivtsi)" in notice
     assert "YouTube title: Titel" in notice
-    assert "YouTube youtube-plitkivtsi (@plitkivtsi) title: Titel" in notice
+    assert "YouTube youtube-plitkivtsi (youtube.com/@plitkivtsi) title: Titel" in notice
     assert "channel omitted" not in notice
 
 
@@ -446,7 +446,8 @@ def test_notice_with_only_an_extra_youtube_account_is_not_omitted():
     notice = _notice(project, reel, "new", Projects(accounts=(plitkivtsi,)))
 
     assert (
-        "YouTube youtube-plitkivtsi (@plitkivtsi) will use the default title." in notice
+        "YouTube youtube-plitkivtsi (youtube.com/@plitkivtsi) will use the default title."
+        in notice
     )
     assert "YouTube title: channel omitted." not in notice
 

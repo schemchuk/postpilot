@@ -6,6 +6,7 @@ from functools import partial
 from math import ceil
 from typing import Literal, Protocol
 
+from postpilot.notify.handles import account_label
 from postpilot.notify.telegram import Notifier
 from postpilot.tokens.base import TokenManager, utc_datetime
 from postpilot.tokens.oauth_state import StateStore, make_state
@@ -80,7 +81,7 @@ def check_tokens(
         statuses[provider] = status
         if alert is not None:
             handle = manager.handle if isinstance(manager, TikTokTokenManager) else None
-            name = f"{provider} ({handle})" if handle else provider
+            name = account_label(provider, "tiktok", handle)
             message = f"{name}: {alert}"
             try:
                 state.send_token_alert_once(

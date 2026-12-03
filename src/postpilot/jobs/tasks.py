@@ -68,6 +68,7 @@ from postpilot.engagement.threads import ThreadsEngagementClient, ThreadsReplyCl
 from postpilot.links.shortio import ShortioClient, tracked_link
 from postpilot.links.store import LinkStore
 from postpilot.notify.approval import ApprovalHandler
+from postpilot.notify.handles import account_label
 from postpilot.notify.poller import drain_inbox
 from postpilot.notify.renewal import RenewalHandler
 from postpilot.notify.telegram import Notifier, TelegramApi, TelegramError
@@ -760,9 +761,7 @@ def publish_reels(
                     ):
                         if (tiktok := tiktoks.get(name)) is not None:
                             # ADR 027 decision 5: result lines name the account handle.
-                            label = (
-                                f"{name} ({tiktok.handle})" if tiktok.handle else name
-                            )
+                            label = account_label(name, "tiktok", tiktok.handle)
                             caption = tiktok.caption(publication.remote_id)
                             if caption is None:
                                 alert(notify, f"{label}: posted")
@@ -771,6 +770,8 @@ def publish_reels(
                                 options: dict[str, Any] = (
                                     {} if label == "tiktok" else {"channel": label}
                                 )
+                                if tiktok.handle:
+                                    options["handle"] = tiktok.handle
                                 if tiktok.mode == "direct":
                                     options["fallback"] = True
                                 alert(
@@ -924,7 +925,7 @@ def check_tokens(settings: Settings, conn: Connection[TupleRow]) -> None:
                     label = account.name
                     command = "postpilot youtube-import-token"
                     if account.handle is not None:
-                        label = f"{account.name} ({account.handle})"
+                        label = account_label(account.name, "youtube", account.handle)
                         command += f" --account {account.name}"
                     state.send_token_alert_once(
                         account.name,
