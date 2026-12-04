@@ -5,7 +5,7 @@ from datetime import datetime
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-from postpilot.channels.youtube import _ANGLES, _MAX_THUMBNAIL_BYTES
+from postpilot.channels.youtube import _MAX_THUMBNAIL_BYTES, youtube_description
 from postpilot.notify.handles import account_label
 from postpilot.notify.telegram import Notifier
 from postpilot.projects import Project, Projects
@@ -18,7 +18,6 @@ from postpilot.sources.release_assets import (
 )
 from postpilot.store.project_edits import ProjectEdit, ProjectEditStore
 from postpilot.store.project_items import Asset
-from postpilot.video.label import AI_VIDEO_CAPTION_SUFFIX, account_caption
 
 EDIT_KEYS = {"v", "kind", "id", "release_at", "ai", "target"}
 EDIT_ASSETS = ("title.txt", "description.txt", "cover.png")
@@ -26,12 +25,6 @@ _TARGET = re.compile(r"reel/([a-z0-9]+(?:-[a-z0-9]+)*)")
 _WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 _PNG = b"\x89PNG\r\n\x1a\n"
 _DESCRIPTION_BYTES = 5000
-
-
-def youtube_description(text: str, ai: bool, label: str | None) -> str:
-    """The description as YouTube gets it: AI label line kept (ADR 029 decision 4)."""
-    caption = text + AI_VIDEO_CAPTION_SUFFIX if ai else text
-    return account_caption(caption, ai, label).translate(_ANGLES)
 
 
 def read_edit(

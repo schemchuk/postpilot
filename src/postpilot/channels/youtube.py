@@ -2,6 +2,7 @@ import logging
 import re
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
@@ -12,7 +13,11 @@ from postpilot.channels.base import ChannelError, ChannelHeld, UncertainPublicat
 from postpilot.core.limits import REELS_MAX_DURATION, first_sentence
 from postpilot.projects import IMPLICIT_ACCOUNTS, Account
 from postpilot.trace import describe_error
-from postpilot.video.label import AI_VIDEO_CAPTION_LABEL, account_caption
+from postpilot.video.label import (
+    AI_VIDEO_CAPTION_LABEL,
+    AI_VIDEO_CAPTION_SUFFIX,
+    account_caption,
+)
 from postpilot.video.reel import ReelVideo
 
 _logger = logging.getLogger(__name__)
@@ -25,9 +30,27 @@ _UPLOAD = httpx.URL("https://www.googleapis.com/upload/youtube/v3/videos")
 _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]+")
 _QUOTA_REASONS = ("quotaExceeded", "rateLimitExceeded", "userRateLimitExceeded")
 _ANGLES = str.maketrans("<>", "‹›")
+# Snippet fields kept as read: videos.update replaces the whole snippet part.
+_KEPT_SNIPPET = ("tags", "defaultLanguage", "defaultAudioLanguage")
 
 
 _DEFAULT_ACCOUNT = IMPLICIT_ACCOUNTS[0]
+
+
+def youtube_description(text: str, ai: bool, label: str | None) -> str:
+    """The description as YouTube gets it: AI label line kept (ADR 029 decision 4)."""
+    caption = text + AI_VIDEO_CAPTION_SUFFIX if ai else text
+    return account_caption(caption, ai, label).translate(_ANGLES)
+
+
+@dataclass(frozen=True)
+class Snippet:
+    title: str
+    description: str
+
+
+class VideoGone(ChannelError):
+    """The video is no longer on YouTube (ADR 029 decision 7)."""
 
 
 class YouTubeQuota:
@@ -176,6 +199,126 @@ class YouTubeChannel:
         self._check_error(response)
         return None
 
+    def apply_edit(
+        self,
+        video_id: str,
+        token: str,
+        *,
+        title: str | None,
+        description: str | None,
+        ai: bool,
+        cover: bytes | None,
+        keep_old: Callable[[Snippet], None],
+    ) -> Snippet:
+        """New packaging for a published video (ADR 029 decisions 4, 6); returns the new values.
+
+        Only the snippet part is written, so status.containsSyntheticMedia stays as uploaded.
+        keep_old receives the current title and description before anything changes.
+        """
+        if self._quota.exceeded:
+            raise ChannelHeld
+        if not _VIDEO_ID.fullmatch(video_id):
+            raise ChannelError("Invalid YouTube video ID")
+        response = self._edit_request(
+            "GET", _VIDEOS, token, params={"part": "snippet", "id": video_id}
+        )
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = None
+        items = payload.get("items") if isinstance(payload, dict) else None
+        if not isinstance(items, list):
+            raise UncertainPublication("YouTube did not return the video")
+        if not items:
+            raise VideoGone(
+                "Video not found on YouTube (deleted or private to another account)"
+            )
+        current = items[0].get("snippet") if isinstance(items[0], dict) else None
+        if not isinstance(current, dict) or not all(
+            isinstance(current.get(key), str)
+            for key in ("title", "description", "categoryId")
+        ):
+            raise UncertainPublication("YouTube returned an incomplete snippet")
+        old = Snippet(current["title"], current["description"])
+        keep_old(old)
+        new = Snippet(
+            old.title if title is None else title.translate(_ANGLES),
+            old.description
+            if description is None
+            else youtube_description(description, ai, self._account.ai_label),
+        )
+        if len(new.description.encode("utf-8")) > 5000:
+            raise ChannelError("YouTube description exceeds 5000 UTF-8 bytes")
+        if new != old:
+            snippet: dict[str, object] = {
+                "title": new.title,
+                "description": new.description,
+                "categoryId": current["categoryId"],
+            }
+            snippet.update(
+                (key, current[key]) for key in _KEPT_SNIPPET if key in current
+            )
+            self._edit_request(
+                "PUT",
+                _VIDEOS,
+                token,
+                params={"part": "snippet"},
+                json={"id": video_id, "snippet": snippet},
+            )
+        if cover is not None:
+            if len(cover) > _MAX_THUMBNAIL_BYTES:
+                raise ChannelError("YouTube thumbnail exceeds 2 MB")
+            self._edit_request(
+                "POST",
+                _THUMBNAILS,
+                token,
+                headers={"Content-Type": "image/png"},
+                params={"videoId": video_id, "uploadType": "media"},
+                content=cover,
+            )
+        return new
+
+    def _edit_request(
+        self,
+        method: str,
+        url: httpx.URL,
+        token: str,
+        *,
+        params: dict[str, str],
+        headers: dict[str, str] | None = None,
+        json: dict[str, object] | None = None,
+        content: bytes | None = None,
+    ) -> httpx.Response:
+        response = self._request(
+            method,
+            url,
+            token,
+            headers=headers or {},
+            params=params,
+            json=json,
+            content=content,
+        )
+        if response.is_success:
+            return response
+        reasons = _reasons(response)
+        if response.status_code == 404 or "videoNotFound" in reasons:
+            raise VideoGone("Video not found on YouTube (deleted?)")
+        if response.status_code == 403 and (
+            "insufficientPermissions" in reasons
+            or "ACCESS_TOKEN_SCOPE_INSUFFICIENT" in reasons
+        ):
+            raise ChannelError(
+                f"{self.name} token lacks the youtube.force-ssl scope: "
+                "consent again with youtube.upload + youtube.force-ssl (runbook)"
+            )
+        try:
+            self._check_error(response)
+        except UncertainPublication:
+            if self._quota.exceeded:
+                raise ChannelHeld from None
+            raise
+        raise AssertionError("unreachable")
+
     def _labelled(self, reel: ReelVideo) -> str:
         """Swap the default AI label line for the account's own (ADR 027 decision 2)."""
         try:
@@ -313,3 +456,23 @@ class YouTubeChannel:
         if response.status_code >= 500:
             raise UncertainPublication("YouTube service unavailable")
         raise ChannelError(f"YouTube request rejected (HTTP {response.status_code})")
+
+
+def _reasons(response: httpx.Response) -> set[str]:
+    """Google error reasons, from errors[].reason and details[].reason."""
+    try:
+        payload = response.json()
+    except ValueError:
+        return set()
+    error = payload.get("error") if isinstance(payload, dict) else None
+    if not isinstance(error, dict):
+        return set()
+    entries = [
+        *(error.get("errors") or []),
+        *(error.get("details") or []),
+    ]
+    return {
+        entry["reason"]
+        for entry in entries
+        if isinstance(entry, dict) and isinstance(entry.get("reason"), str)
+    }

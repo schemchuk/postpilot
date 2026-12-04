@@ -336,8 +336,12 @@ classified as a Short by YouTube automatically; the API has no Shorts flag.
 4. Enable "YouTube Data API v3" in that project
    (https://console.cloud.google.com/apis/library/youtube.googleapis.com).
 5. OAuth consent screen (Google Auth Platform): External, app name `postpilot`,
-   scope `youtube.upload` only (it covers `videos.insert` and `thumbnails.set`;
-   for a Short set the thumbnail after processing has succeeded).
+   scopes `youtube.upload` (covers `videos.insert` and `thumbnails.set`; for a
+   Short set the thumbnail after processing has succeeded) and `youtube.force-ssl`
+   (`videos.list` and `videos.update` for edit releases, ADR 029; both tokens
+   re-consented with both scopes 2026-12-04). A token without `youtube.force-ssl`
+   still uploads; an edit then fails with "token lacks the youtube.force-ssl scope":
+   consent again with both scopes and import the token.
    Publish the app to "In production": in "Testing" refresh tokens expire after
    7 days. The app stays unverified; the owner clicks through the
    "unverified app" warning once. Google verification is not needed for one user;
@@ -362,14 +366,21 @@ Quota (checked 2026-11-26): `videos.insert` has its own bucket of 100 calls per
 day; other calls share 10,000 units per day. Uploads from unverified API
 projects are not restricted to private, so no YouTube API audit is needed; the
 audit form (https://support.google.com/youtube/contact/yt_api_form) is only for
-more quota.
+more quota. An edit release costs 1 unit to read the video, 50 for the update and
+50 for a cover, per channel; on a quota error the edit waits for the next run.
+
+Edit stuck or failed (ADR 029): `SELECT project, id, state, error, old_values FROM
+project_edits ORDER BY updated_at DESC LIMIT 5;`. `old_values` holds each channel's
+title and description before the edit (`applied` true once that channel is done).
+`APPLYING` after a crashed run resumes by itself in the next run.
 
 ## Extra accounts (ADR 027, done 2026-11-30 for `@plitkivtsi`)
 
 YouTube brand channel: a local loopback consent (Desktop client from `.env`, PKCE,
-`access_type=offline`, `prompt=consent select_account`, scope `youtube.upload`); on the consent
+`access_type=offline`, `prompt=consent select_account`, scopes `youtube.upload` and
+`youtube.force-ssl`); on the consent
 screen pick the brand channel, not `shemchuk`. `youtube-import-token --account <name>` checks the
-handle with `channels.list?mine=true`, which `youtube.upload` does not allow (403
+handle with `channels.list?mine=true`, which `youtube.upload` alone does not allow (403
 insufficientPermissions). On that 403 the command still stores the token (after a working refresh)
 and prints "handle NOT checked": make sure the brand channel was picked on the consent screen; the
 channel shows on the first upload (Volodymyr 2026-11-30). Any other lookup failure, or a different
