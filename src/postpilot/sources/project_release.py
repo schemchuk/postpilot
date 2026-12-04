@@ -21,6 +21,7 @@ from postpilot.core.networks import network_of
 from postpilot.notify.handles import account_label
 from postpilot.notify.telegram import Notifier, TelegramError, tiktok_preview
 from postpilot.projects import CHANNEL_NAMES, POST_CHANNELS, Project, Projects
+from postpilot.sources.project_edit import intake_edit, is_edit
 from postpilot.sources.release_assets import (
     _LIMITS,
     DownloadFailed,
@@ -33,6 +34,7 @@ from postpilot.sources.release_assets import (
     _text,
     _threads_text,
 )
+from postpilot.store.project_edits import ProjectEditStore
 from postpilot.store.project_items import (
     POST_IMAGE_SIGNATURES,
     Asset,
@@ -53,6 +55,7 @@ logger = logging.getLogger(__name__)
 _REQUIRED = {"v", "kind", "id", "release_at", "ai"}
 _WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 _SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+_KINDS = {"reel", "post", "edit"}  # edit: ADR 029
 # ADR 028: Facebook and Instagram publish the Ukrainian version of a reel.
 META_CHANNELS = ("facebook", "instagram")
 _UA_PAIR = ("video_ua.mp4", "post_ua.txt")
@@ -193,13 +196,10 @@ def _read_reel(
     ), cover
 
 
-def read_manifest(
-    release: ProjectRelease,
-    project: Project,
-    now: datetime,
-    fingerprint: str,
-    probe: Callable[[bytes], float] = _probe_duration,
-) -> tuple[ProjectItem, bytes | None]:
+def parse_manifest(
+    release: ProjectRelease, project: Project
+) -> tuple[dict[str, object], str, str]:
+    """manifest.json as an object, with v, kind and id checked against the tag."""
     raw = release.download("manifest.json", release.asset_url("manifest.json"))
     try:
         data = _payload(raw.decode("utf-8"))
@@ -207,21 +207,21 @@ def read_manifest(
         raise Rejected("manifest.json must be UTF-8") from None
     except Rejected as error:
         raise Rejected(str(error).replace("payload", "manifest.json")) from None
-
-    missing = _REQUIRED - data.keys()
-    unknown = data.keys() - _REQUIRED - {"channels"}
-    if missing or unknown:
-        raise Rejected(
-            f"manifest.json keys are invalid (missing: {sorted(missing)}, unknown: {sorted(unknown)})"
-        )
-    if type(data["v"]) is not int or data["v"] != 2:
-        raise Rejected("v must be the integer 2")
     prefix, _, suffix = release.tag.partition("/")
-    if data["kind"] != prefix:
+    if prefix != "edit":
+        missing = _REQUIRED - data.keys()
+        unknown = data.keys() - _REQUIRED - {"channels"}
+        if missing or unknown:
+            raise Rejected(
+                f"manifest.json keys are invalid (missing: {sorted(missing)}, unknown: {sorted(unknown)})"
+            )
+    if type(data.get("v")) is not int or data["v"] != 2:
+        raise Rejected("v must be the integer 2")
+    if data.get("kind") != prefix:
         raise Rejected("kind must match the release tag prefix")
-    if prefix not in {"reel", "post"} or prefix not in project.kinds:
+    if prefix not in _KINDS or prefix not in project.kinds:
         raise Rejected(f"kind {prefix} is not allowed for project {project.key}")
-    item_id = data["id"]
+    item_id = data.get("id")
     if (
         not isinstance(item_id, str)
         or len(item_id) > 80
@@ -230,6 +230,19 @@ def read_manifest(
         raise Rejected("id must be a lowercase slug of at most 80 characters")
     if item_id != suffix:
         raise Rejected("id must match the release tag suffix")
+    return data, prefix, item_id
+
+
+def read_manifest(
+    release: ProjectRelease,
+    project: Project,
+    now: datetime,
+    fingerprint: str,
+    probe: Callable[[bytes], float] = _probe_duration,
+) -> tuple[ProjectItem, bytes | None]:
+    data, prefix, item_id = parse_manifest(release, project)
+    if prefix == "edit":
+        raise Rejected("edit releases are read by read_edit")
     ai = data["ai"]
     if not isinstance(ai, bool):
         raise Rejected("ai must be a boolean")
@@ -344,7 +357,7 @@ def _releases(
             if data.get("draft") or data.get("prerelease"):
                 continue
             prefix = tag.partition("/")[0]
-            if prefix not in {"reel", "post"} or prefix not in project.kinds:
+            if prefix not in _KINDS or prefix not in project.kinds:
                 logger.info("Project %s ignored tag %s", project.key, tag)
                 continue
             assets = data.get("assets")
@@ -441,6 +454,26 @@ def _intake(
     tiktok_creator: Callable[[], CreatorInfo | None] | None,
 ) -> None:
     fingerprint = _fingerprint(release)
+    if is_edit(release.tag):
+        edits = ProjectEditStore(store.conn)
+        if edits.seen(project.key, release.tag, fingerprint):
+            return
+        try:
+            data, _, edit_id = parse_manifest(release, project)
+            intake_edit(
+                release,
+                project,
+                projects,
+                data,
+                edit_id,
+                now,
+                fingerprint,
+                edits,
+                notify,
+            )
+        except Rejected as error:
+            _reject(store, notify, project, release.tag, fingerprint, error)
+        return
     if store.seen(project.key, release.tag, fingerprint):
         return
     try:
@@ -501,13 +534,20 @@ def _intake(
     except DownloadFailed:
         raise
     except Rejected as error:
-        with store.conn.transaction():
-            if store.record_rejection(
-                project.key, release.tag, fingerprint, str(error)
-            ):
-                notify.send_alert(
-                    f"Project {project.key} {release.tag} rejected: {error}"
-                )
+        _reject(store, notify, project, release.tag, fingerprint, error)
+
+
+def _reject(
+    store: ProjectItemStore,
+    notify: Notifier,
+    project: Project,
+    tag: str,
+    fingerprint: str,
+    error: Rejected,
+) -> None:
+    with store.conn.transaction():
+        if store.record_rejection(project.key, tag, fingerprint, str(error)):
+            notify.send_alert(f"Project {project.key} {tag} rejected: {error}")
 
 
 def scan_projects(
