@@ -55,7 +55,7 @@ def test_checkout_projects_from_another_directory(tmp_path, monkeypatch):
         Project(
             FACTORY_PROJECT,
             "schemchuk/beekeeper-ai-integrator",
-            ("reel",),
+            ("reel", "edit"),
             ("linkedin-de", "threads", "instagram", "facebook", "youtube", "tiktok"),
             "auto",
             2,
