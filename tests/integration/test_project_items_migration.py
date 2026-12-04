@@ -15,7 +15,7 @@ conn = test_store.conn
 
 def test_project_items_migration_round_trip(conn):
     # Step back to the schema before 0021.
-    migrate.down(conn, 8)  # 0028 through 0021
+    migrate.down(conn, 9)  # 0029 through 0021
     with conn.transaction():
         conn.execute(
             "INSERT INTO items (id, source, state) VALUES (%s, 'factory', 'APPROVED')",
@@ -64,7 +64,7 @@ def test_project_items_migration_round_trip(conn):
             "UPDATE project_items SET title_de = 'Changed' WHERE id = 'original'"
         )
 
-    migrate.down(conn, 8)  # 0028 through 0021
+    migrate.down(conn, 9)  # 0029 through 0021
     with conn.transaction():
         assert conn.execute(
             """
@@ -103,7 +103,7 @@ def test_down_refuses_unrepresentable_rows(conn, project, kind):
             (project, kind, f"{kind}/extra", item_id),
         )
     try:
-        migrate.down(conn, 7)  # 0028 through 0022
+        migrate.down(conn, 8)  # 0029 through 0022
         with pytest.raises(RaiseException, match="rows exist outside beekeeper reels"):
             migrate.down(conn)
         with conn.transaction():

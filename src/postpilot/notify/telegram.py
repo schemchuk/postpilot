@@ -486,6 +486,18 @@ class Notifier:
         }
         return self._send_long(text, markup)
 
+    def send_reply_preview(self, reply_uuid: UUID, text: str) -> int:
+        """Approve / Reject for a reply release of a tap project (ADR 030 decision 4)."""
+        markup = {
+            "inline_keyboard": [
+                [
+                    {"text": "Approve", "callback_data": f"rapprove:{reply_uuid}"},
+                    {"text": "Reject", "callback_data": f"rreject:{reply_uuid}"},
+                ]
+            ]
+        }
+        return self._send_long(text, markup)
+
     def send_edit_result(self, text: str, failed: UUID | None = None) -> int:
         """Old -> new after an edit; Retry / Skip when it failed (ADR 029 decision 6, ADR 022)."""
         markup = (

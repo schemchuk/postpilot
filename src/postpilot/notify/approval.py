@@ -48,6 +48,7 @@ from postpilot.stats import StatsStore, format_stats
 from postpilot.store.bot_state import PROFILE_LIMIT
 from postpilot.store.project_edits import ProjectEditStore
 from postpilot.store.project_items import ProjectItemStore
+from postpilot.store.project_replies import ProjectReplyStore
 from postpilot.store.repo import EditTooLong, ItemRepo
 from postpilot.store.tiktok_settings import TikTokSettingsStore
 from postpilot.store.update_inbox import UpdateInbox
@@ -78,6 +79,7 @@ _FAILURE_ACTIONS = {
 _PROJECT_ACTIONS = {"papprove", "preject"}
 _EDIT_ACTIONS = {"eapprove", "ereject"}  # ADR 029 decision 5
 _EDIT_FAILURE_ACTIONS = {"eretry", "eskip"}  # ADR 029 decision 6, ADR 022
+_REPLY_ACTIONS = {"rapprove", "rreject"}  # ADR 030 decision 4
 _VIDEO_ACTIONS = {"vapprove", "vreject", "vlinkedin"}
 _AWAITING = ItemState.AWAITING_APPROVAL
 _ACTIONS = {
@@ -391,6 +393,7 @@ class ApprovalHandler:
                 *_PROJECT_ACTIONS,
                 *_EDIT_ACTIONS,
                 *_EDIT_FAILURE_ACTIONS,
+                *_REPLY_ACTIONS,
                 "eng:redraft",
                 "eng:send",
             }
@@ -424,6 +427,31 @@ class ApprovalHandler:
             )
             label = (
                 ("Retry queued" if retry else "Skipped")
+                if changed
+                else "Already handled"
+            )
+            send_callback_result(self.api, chat_id, message_id, label)
+            if changed:
+                _reply(
+                    self.api.edit_message_reply_markup,
+                    chat_id,
+                    message_id,
+                    {"inline_keyboard": []},
+                )
+            return
+        if action in _REPLY_ACTIONS:
+            if (
+                self.project_store is None
+                or chat_id != self.allowed_user_id
+                or type(message_id) is not int
+            ):
+                return
+            approve = action == "rapprove"
+            changed = ProjectReplyStore(self.project_store.conn).resolve_preview(
+                item_id, message_id, sender, approve
+            )
+            label = (
+                ("Reply approved" if approve else "Reply rejected")
                 if changed
                 else "Already handled"
             )

@@ -30,6 +30,8 @@ _LIMITS = {
     # ADR 029 edit releases.
     "title.txt": 400,
     "description.txt": 5000,
+    # ADR 030 reply releases: 10,000 characters of up to 4 UTF-8 bytes.
+    "reply.txt": 40_000,
 }
 
 

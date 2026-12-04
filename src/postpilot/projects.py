@@ -284,7 +284,9 @@ def _parse_project(
         or repo.partition("/")[2] in {".", ".."}
     ):
         raise error("repo", "expected a GitHub owner/name")
-    kinds = choices("kinds", {"reel", "post", "edit"})  # edit: ADR 029
+    kinds = choices(
+        "kinds", {"reel", "post", "edit", "reply"}
+    )  # edit: ADR 029, reply: ADR 030
     channels = choices(
         "channels",
         {
