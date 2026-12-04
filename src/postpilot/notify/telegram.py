@@ -472,6 +472,25 @@ class Notifier:
             )
         return message_id
 
+    def send_edit_preview(self, edit_uuid: UUID, cover: bytes | None, text: str) -> int:
+        """Approve / Reject for an edit release of a tap project (ADR 029 decision 5)."""
+        if cover is not None:
+            self.api.send_photo(self.chat_id, cover)
+        markup = {
+            "inline_keyboard": [
+                [
+                    {"text": "Approve", "callback_data": f"eapprove:{edit_uuid}"},
+                    {"text": "Reject", "callback_data": f"ereject:{edit_uuid}"},
+                ]
+            ]
+        }
+        for start in range(0, len(text), 2000):
+            end = start + 2000
+            message_id = self.api.send_message(
+                self.chat_id, text[start:end], markup if end >= len(text) else None
+            )
+        return message_id
+
     def send_publish_failure(
         self, item: Item, publications: Iterable[Publication]
     ) -> None:

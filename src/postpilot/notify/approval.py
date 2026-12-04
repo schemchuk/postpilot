@@ -46,6 +46,7 @@ from postpilot.sources.series import (
 from postpilot.sources.telegram import TelegramInbox
 from postpilot.stats import StatsStore, format_stats
 from postpilot.store.bot_state import PROFILE_LIMIT
+from postpilot.store.project_edits import ProjectEditStore
 from postpilot.store.project_items import ProjectItemStore
 from postpilot.store.repo import EditTooLong, ItemRepo
 from postpilot.store.tiktok_settings import TikTokSettingsStore
@@ -75,6 +76,7 @@ _FAILURE_ACTIONS = {
     "skipfail": (ItemState.SKIPPED, "Skipped"),
 }
 _PROJECT_ACTIONS = {"papprove", "preject"}
+_EDIT_ACTIONS = {"eapprove", "ereject"}  # ADR 029 decision 5
 _VIDEO_ACTIONS = {"vapprove", "vreject", "vlinkedin"}
 _AWAITING = ItemState.AWAITING_APPROVAL
 _ACTIONS = {
@@ -386,6 +388,7 @@ class ApprovalHandler:
                 "own:skip",
                 *_VIDEO_ACTIONS,
                 *_PROJECT_ACTIONS,
+                *_EDIT_ACTIONS,
                 "eng:redraft",
                 "eng:send",
             }
@@ -404,6 +407,31 @@ class ApprovalHandler:
             if chat_id == self.allowed_user_id and type(message_id) is int:
                 self._handle_tiktok(
                     data, item_id, chat_id, message_id, keyboard, callback_id, update_id
+                )
+            return
+        if action in _EDIT_ACTIONS:
+            if (
+                self.project_store is None
+                or chat_id != self.allowed_user_id
+                or type(message_id) is not int
+            ):
+                return
+            approve = action == "eapprove"
+            changed = ProjectEditStore(self.project_store.conn).resolve_preview(
+                item_id, message_id, sender, approve
+            )
+            label = (
+                ("Edit approved" if approve else "Edit rejected")
+                if changed
+                else "Already handled"
+            )
+            send_callback_result(self.api, chat_id, message_id, label)
+            if changed:
+                _reply(
+                    self.api.edit_message_reply_markup,
+                    chat_id,
+                    message_id,
+                    {"inline_keyboard": []},
                 )
             return
         if action in _PROJECT_ACTIONS:

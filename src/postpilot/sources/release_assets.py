@@ -27,6 +27,9 @@ _LIMITS = {
     "post_ua.txt": 4 * 2200,
     "post_threads.txt": 4 * 500,
     "title_de.txt": 16_000,
+    # ADR 029 edit releases.
+    "title.txt": 400,
+    "description.txt": 5000,
 }
 
 
