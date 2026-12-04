@@ -1,6 +1,6 @@
 # 030. Reply to YouTube comments from a project release
 
-Status: PROPOSED (asked by the producer, its T27; Volodymyr's H8 "так" 2026-12-04: replies may be
+Status: ACCEPTED (Volodymyr, 2026-12-04; asked by the producer, its T27; H8 "так" 2026-12-04: replies may be
 posted in his name, each only after his approval)
 
 ## Context
