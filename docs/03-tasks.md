@@ -451,6 +451,26 @@ ADRs: 026 (draft mode, caption to copy unchanged); 027 decision 5 (notice names 
 Accept: tests: the first message of every TikTok draft notice (short, split, no caption) has the button;
 the text of every message is unchanged; later messages of a split notice have no button.
 
+**T35a** Edit releases at intake (ADR 029 decisions 1-3, 5, 7). Owner Claude, reviewer Claude (self-review).
+`edit/<id>` releases with `target` and `title.txt` / `description.txt` / `cover.png` (at least one) are taken
+in for projects whose kinds list `edit`; the target must be a reel of the same project with a YouTube
+publication; stored as an edit item with the project's approval; tap preview shows the new values; rejected
+releases get one notice. No YouTube call yet.
+ADRs: 029 (1, 2, 3, 5, 7); 025 (manifest rules, rejections reported once, projects-guard for the `edit` kind).
+Accept: tests: valid edit taken in; unknown target, target of another project, target without a YouTube
+publication, no asset, oversize title / cover, unknown key rejected with a notice; `edit` without the kind
+in projects.toml rejected; widening `kinds` with `edit` fails projects-guard without the label.
+
+**T35b** Apply edits on YouTube (ADR 029 decisions 4, 6). Owner Claude, reviewer Claude (self-review).
+At `release_at` (auto) or after Approve (tap): `videos.list` (snippet) -> keep old title and description ->
+`videos.update` part=snippet with the current categoryId -> `thumbnails.set` when a cover is given; result
+notice old -> new with the link; failure -> Retry / Skip (ADR 022); quota held like uploads. Runbook and
+publishing contract updated.
+ADRs: 029 (4, 6); 026 (label line, containsSyntheticMedia); 022 (Retry / Skip).
+Accept: tests on recorded YouTube answers: update payload carries the label line for ai reels and no
+`status` part; old values stored; deleted video -> failure notice; 403 scope -> clear notice; T30 table
+covers the edit payload.
+
 ## Order
-T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34.
+T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014).
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.
