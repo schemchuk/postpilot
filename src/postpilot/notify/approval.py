@@ -80,6 +80,7 @@ _PROJECT_ACTIONS = {"papprove", "preject"}
 _EDIT_ACTIONS = {"eapprove", "ereject"}  # ADR 029 decision 5
 _EDIT_FAILURE_ACTIONS = {"eretry", "eskip"}  # ADR 029 decision 6, ADR 022
 _REPLY_ACTIONS = {"rapprove", "rreject"}  # ADR 030 decision 4
+_REPLY_RESULT_ACTIONS = {"rretry", "rskip", "rdelete"}  # ADR 030 decision 5, ADR 022
 _VIDEO_ACTIONS = {"vapprove", "vreject", "vlinkedin"}
 _AWAITING = ItemState.AWAITING_APPROVAL
 _ACTIONS = {
@@ -394,6 +395,7 @@ class ApprovalHandler:
                 *_EDIT_ACTIONS,
                 *_EDIT_FAILURE_ACTIONS,
                 *_REPLY_ACTIONS,
+                *_REPLY_RESULT_ACTIONS,
                 "eng:redraft",
                 "eng:send",
             }
@@ -431,6 +433,32 @@ class ApprovalHandler:
                 else "Already handled"
             )
             send_callback_result(self.api, chat_id, message_id, label)
+            if changed:
+                _reply(
+                    self.api.edit_message_reply_markup,
+                    chat_id,
+                    message_id,
+                    {"inline_keyboard": []},
+                )
+            return
+        if action in _REPLY_RESULT_ACTIONS:
+            if (
+                self.project_store is None
+                or chat_id != self.allowed_user_id
+                or type(message_id) is not int
+            ):
+                return
+            replies = ProjectReplyStore(self.project_store.conn)
+            if action == "rdelete":
+                changed = replies.request_delete(item_id, message_id)
+                done = "Delete queued for the next run"
+            else:
+                retry = action == "rretry"
+                changed = replies.resolve_failed(item_id, message_id, retry)
+                done = "Retry queued" if retry else "Skipped"
+            send_callback_result(
+                self.api, chat_id, message_id, done if changed else "Already handled"
+            )
             if changed:
                 _reply(
                     self.api.edit_message_reply_markup,

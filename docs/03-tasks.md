@@ -480,7 +480,7 @@ Accept: tests: valid reply taken in; unknown target, target of another project o
 publication, empty or oversize reply, bad comment id, unknown key rejected with a notice; `reply` without
 the kind rejected; widening `kinds` with `reply` fails projects-guard without the label.
 
-**T36b** (planned) Post replies on YouTube (ADR 030 decisions 2, 3, 4, 5). Owner Claude, reviewer Claude (self-review).
+**T36b** (DONE 2026-12-04) Post replies on YouTube (ADR 030 decisions 2, 3, 4, 5). Owner Claude, reviewer Claude (self-review).
 At `release_at` (auto) or after Approve (tap): `commentThreads.list` -> checks -> `comments.insert`; notice
 with comment, reply and link; Delete button (`comments.delete`); 20 a day per project; failure -> Retry /
 Skip (ADR 022); quota held like uploads. Publishing contract and T30 table updated.

@@ -30,3 +30,14 @@ def _no_edit_apply(monkeypatch):
     from postpilot.jobs import tasks
 
     monkeypatch.setattr(tasks, "apply_due_edits", lambda *args, **kwargs: None)
+
+
+@pytest.fixture(autouse=True)
+def _no_reply_posting(monkeypatch):
+    """publish_reels tests mock the database for reels; replies (ADR 030) are tested on their own.
+
+    A test that checks the wiring patches tasks.post_due_replies itself.
+    """
+    from postpilot.jobs import tasks
+
+    monkeypatch.setattr(tasks, "post_due_replies", lambda *args, **kwargs: None)
