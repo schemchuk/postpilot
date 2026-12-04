@@ -260,9 +260,17 @@ Approval follows the project: `tap` shows the comment ID, a link to it and the
 reply with Approve/Reject; `auto` sends a notice. Replies do not count against
 `max_per_day`. A reply can be replaced on the same release until it is posted.
 
-Posting on YouTube (thread checks, 20 replies a day per project, Delete in the
-notice) arrives with postpilot's T36b; until then an accepted reply is stored
-and waits.
+At `release_at` (auto) or after Approve (tap) postpilot reads the comment
+thread and posts the reply only when the thread is on the target reel's video on
+one of the project's YouTube channels, the comment still exists and that channel
+has not answered in it since the release was taken in. Otherwise Telegram
+reports the failure with Retry/Skip and nothing is posted. At most 20 replies a
+project per Berlin day are posted; the rest wait for the next day. When the
+YouTube quota is used up, the reply waits for a later run.
+
+The posted notice shows the comment, the reply and a link to it
+(`watch?v=<video>&lc=<reply id>`). Delete in that notice removes the reply from
+YouTube in the next run; only a reply postpilot posted can be deleted.
 
 ## What intake rejects
 

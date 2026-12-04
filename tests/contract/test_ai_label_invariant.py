@@ -673,3 +673,49 @@ def test_ai_label_in_edit_payload(account, label, ai):
             assert caption.endswith(f"\n\n{label}")
         else:
             assert candidate not in caption
+
+
+# ADR 030 decision 2 (T36b): a reply under a comment is his speech, approved one by one,
+# not generated media: it goes as written, without any AI label line.
+def test_every_reply_adapter_is_listed():
+    posters = set()
+    for module_info in pkgutil.walk_packages(
+        channels.__path__, f"{channels.__name__}."
+    ):
+        module = import_module(module_info.name)
+        for _, cls in inspect.getmembers(module, inspect.isclass):
+            if cls.__module__ == module.__name__ and callable(
+                getattr(cls, "post_reply", None)
+            ):
+                posters.add(cls)
+    assert posters == {YouTubeChannel}, "Add reply cases for new reply adapters"
+
+
+@pytest.mark.parametrize("account", [None, ACCOUNT])
+def test_reply_payload_has_no_ai_label(account):
+    sent = []
+
+    def route(request):
+        sent.append(request)
+        return httpx.Response(
+            200, json={"id": "UgzDE2tasfmrYLyNkGt4AaABAg.AbCdEfGhIj1"}
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(route)) as client:
+        options = {"account": account} if account is not None else {}
+        YouTubeChannel(client, **options).post_reply(
+            "UgzDE2tasfmrYLyNkGt4AaABAg", TEXT, TOKEN
+        )
+    (request,) = sent
+    payload = json.loads(request.content)
+    assert payload == {
+        "snippet": {"parentId": "UgzDE2tasfmrYLyNkGt4AaABAg", "textOriginal": TEXT}
+    }
+    for candidate in (
+        AI_AVATAR_CAPTION_LABEL,
+        AI_VIDEO_CAPTION_LABEL,
+        AI_IMAGE_CAPTION_LABEL,
+        AI_VIDEO_CAPTION_LABEL_UA,
+        ACCOUNT_LABEL,
+    ):
+        assert candidate not in payload["snippet"]["textOriginal"]

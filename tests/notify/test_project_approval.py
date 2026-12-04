@@ -196,3 +196,51 @@ def test_reply_callback_checks_owner_chat_and_preview(monkeypatch, action, appro
     api.edit_message_reply_markup.assert_called_once_with(
         owner, 10, {"inline_keyboard": []}
     )
+
+
+@pytest.mark.parametrize(
+    ("action", "method", "args", "label"),
+    [
+        ("rretry", "resolve_failed", (True,), "Retry queued"),
+        ("rskip", "resolve_failed", (False,), "Skipped"),
+        ("rdelete", "request_delete", (), "Delete queued for the next run"),
+    ],
+)
+def test_reply_result_callbacks(monkeypatch, action, method, args, label):
+    # ADR 030 decision 5, ADR 022: Delete, Retry and Skip on the reply's result notice.
+    owner = 11
+    reply_uuid = uuid4()
+    replies = Mock()
+    getattr(replies, method).side_effect = [True, False]
+    monkeypatch.setattr(
+        "postpilot.notify.approval.ProjectReplyStore", lambda conn: replies
+    )
+    api = Mock()
+    handler = ApprovalHandler(Mock(), api, owner, project_store=Mock())
+
+    def receive(chat):
+        handler.handle_update(
+            {
+                "callback_query": {
+                    "id": "callback",
+                    "from": {"id": owner},
+                    "data": f"{action}:{reply_uuid}",
+                    "message": {"chat": {"id": chat}, "message_id": 10},
+                }
+            }
+        )
+
+    receive(owner + 1)
+    getattr(replies, method).assert_not_called()
+    receive(owner)
+    receive(owner)
+    assert [c.args for c in getattr(replies, method).call_args_list] == [
+        (reply_uuid, 10, *args)
+    ] * 2
+    assert [c.args[1] for c in api.send_message.call_args_list] == [
+        label,
+        "Already handled",
+    ]
+    api.edit_message_reply_markup.assert_called_once_with(
+        owner, 10, {"inline_keyboard": []}
+    )

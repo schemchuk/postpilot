@@ -32,7 +32,7 @@ def test_tiktok_settings_migration_and_store(conn):
     assert store.get(item_id, now - timedelta(days=1)) is None
     assert store.get(item_id, now + timedelta(days=1)) == changed
 
-    migrate.down(conn, 7)  # 0029 through 0023
+    migrate.down(conn, 8)  # 0030 through 0023
     assert "tiktok_settings" not in test_store.table_names(conn)
     migrate.up(conn)
     assert store.get(item_id) is None
@@ -68,7 +68,7 @@ def test_partial_choice_migration_preserves_complete_choices(conn):
     store.flip_toggle(partial, "stitch", now)
     assert store.get_partial(partial) == TikTokSelection(allow_stitch=True)
 
-    migrate.down(conn, 6)  # 0029 through 0024
+    migrate.down(conn, 7)  # 0030 through 0024
     with pytest.raises(NotNullViolation), conn.transaction():
         conn.execute(
             "INSERT INTO tiktok_settings (item_id, allow_comment) VALUES (%s, true)",
@@ -103,7 +103,7 @@ def test_settings_are_kept_per_tiktok_account(conn):
     assert store.get_partial(item_id, channel="tiktok-other") == TikTokSelection()
 
     # 0027 down keeps only the rows of Volodymyr's own TikTok, then up restores the key.
-    migrate.down(conn, 2)  # 0029_project_replies, 0028_project_edits
+    migrate.down(conn, 3)  # 0030 through 0028
     migrate.down(conn, 1)
     with conn.transaction():
         rows = conn.execute(

@@ -26,6 +26,12 @@ _PROCESSING_INTERVAL = 15
 _MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024
 _VIDEOS = httpx.URL("https://www.googleapis.com/youtube/v3/videos")
 _THUMBNAILS = httpx.URL("https://www.googleapis.com/upload/youtube/v3/thumbnails/set")
+# ADR 030: replies under comments.
+_THREADS = httpx.URL("https://www.googleapis.com/youtube/v3/commentThreads")
+_COMMENTS = httpx.URL("https://www.googleapis.com/youtube/v3/comments")
+_THREAD_ID = re.compile(r"[A-Za-z0-9_-]{10,100}")
+_REPLY_ID = re.compile(r"[A-Za-z0-9_-]{10,100}\.[A-Za-z0-9_-]{10,100}")
+_REPLY_PAGES = 20  # comments.list pages read for the "already answered" check
 _UPLOAD = httpx.URL("https://www.googleapis.com/upload/youtube/v3/videos")
 _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]+")
 _QUOTA_REASONS = ("quotaExceeded", "rateLimitExceeded", "userRateLimitExceeded")
@@ -51,6 +57,18 @@ class Snippet:
 
 class VideoGone(ChannelError):
     """The video is no longer on YouTube (ADR 029 decision 7)."""
+
+
+@dataclass(frozen=True)
+class CommentThread:
+    """A top-level comment as YouTube reports it (ADR 030 decision 3)."""
+
+    video_id: str
+    # The channel the video belongs to; its own replies count as answers.
+    channel_id: str
+    author: str
+    text: str
+    reply_count: int
 
 
 class YouTubeQuota:
@@ -278,6 +296,117 @@ class YouTubeChannel:
             )
         return new
 
+    def read_thread(self, thread_id: str, token: str) -> CommentThread:
+        """commentThreads.list for one thread (1 unit); a deleted comment raises."""
+        if self._quota.exceeded:
+            raise ChannelHeld
+        if not _THREAD_ID.fullmatch(thread_id):
+            raise ChannelError("Invalid YouTube comment ID")
+        response = self._edit_request(
+            "GET",
+            _THREADS,
+            token,
+            params={"part": "snippet", "id": thread_id, "textFormat": "plainText"},
+        )
+        items = _items(response)
+        if not items:
+            raise ChannelError("Comment not found on YouTube (deleted?)")
+        snippet = items[0].get("snippet") if isinstance(items[0], dict) else None
+        top = snippet.get("topLevelComment") if isinstance(snippet, dict) else None
+        top_snippet = top.get("snippet") if isinstance(top, dict) else None
+        if (
+            not isinstance(snippet, dict)
+            or not isinstance(top_snippet, dict)
+            or not isinstance(snippet.get("videoId"), str)
+            or not isinstance(snippet.get("channelId"), str)
+        ):
+            raise UncertainPublication("YouTube returned an incomplete comment thread")
+        count = snippet.get("totalReplyCount")
+        return CommentThread(
+            snippet["videoId"],
+            snippet["channelId"],
+            str(top_snippet.get("authorDisplayName") or ""),
+            str(
+                top_snippet.get("textDisplay") or top_snippet.get("textOriginal") or ""
+            ),
+            count if type(count) is int else 0,
+        )
+
+    def answered_since(
+        self, thread_id: str, channel_id: str, since: datetime, token: str
+    ) -> bool:
+        """Whether the video's channel replied in the thread at or after `since`.
+
+        comments.list by parentId, 1 unit a page; more than the pages read counts as
+        answered, so a long thread never gets a reply that may repeat one.
+        """
+        page: str | None = None
+        for _ in range(_REPLY_PAGES):
+            params = {
+                "part": "snippet",
+                "parentId": thread_id,
+                "maxResults": "100",
+                "textFormat": "plainText",
+            }
+            if page is not None:
+                params["pageToken"] = page
+            response = self._edit_request("GET", _COMMENTS, token, params=params)
+            for item in _items(response):
+                snippet = item.get("snippet") if isinstance(item, dict) else None
+                if not isinstance(snippet, dict):
+                    raise UncertainPublication("YouTube returned an incomplete reply")
+                author = snippet.get("authorChannelId")
+                author_id = author.get("value") if isinstance(author, dict) else None
+                try:
+                    published = datetime.fromisoformat(str(snippet.get("publishedAt")))
+                except ValueError:
+                    raise UncertainPublication(
+                        "YouTube returned a reply without a time"
+                    ) from None
+                if author_id == channel_id and published >= since:
+                    return True
+            payload = response.json()
+            page = payload.get("nextPageToken") if isinstance(payload, dict) else None
+            if not isinstance(page, str):
+                return False
+        return True
+
+    def post_reply(self, thread_id: str, text: str, token: str) -> str:
+        """comments.insert under the thread (50 units); returns the reply's comment ID.
+
+        The text goes as written: no AI label line (ADR 030 decision 2).
+        """
+        if self._quota.exceeded:
+            raise ChannelHeld
+        if not _THREAD_ID.fullmatch(thread_id):
+            raise ChannelError("Invalid YouTube comment ID")
+        response = self._edit_request(
+            "POST",
+            _COMMENTS,
+            token,
+            params={"part": "snippet"},
+            json={"snippet": {"parentId": thread_id, "textOriginal": text}},
+        )
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = None
+        reply_id = payload.get("id") if isinstance(payload, dict) else None
+        if not isinstance(reply_id, str) or not _REPLY_ID.fullmatch(reply_id):
+            raise UncertainPublication("YouTube did not return the reply ID")
+        return reply_id
+
+    def delete_reply(self, reply_id: str, token: str) -> None:
+        """comments.delete (50 units) of a reply postpilot posted; already gone is fine."""
+        if self._quota.exceeded:
+            raise ChannelHeld
+        if not _REPLY_ID.fullmatch(reply_id):
+            raise ChannelError("Invalid YouTube reply ID")
+        try:
+            self._edit_request("DELETE", _COMMENTS, token, params={"id": reply_id})
+        except VideoGone:
+            return
+
     def _edit_request(
         self,
         method: str,
@@ -301,8 +430,12 @@ class YouTubeChannel:
         if response.is_success:
             return response
         reasons = _reasons(response)
+        if response.status_code == 404 and url in (_THREADS, _COMMENTS):
+            raise VideoGone("Comment not found on YouTube (deleted?)")
         if response.status_code == 404 or "videoNotFound" in reasons:
             raise VideoGone("Video not found on YouTube (deleted?)")
+        if "commentsDisabled" in reasons:
+            raise ChannelError("Comments are disabled on this video")
         if response.status_code == 403 and (
             "insufficientPermissions" in reasons
             or "ACCESS_TOKEN_SCOPE_INSUFFICIENT" in reasons
@@ -456,6 +589,17 @@ class YouTubeChannel:
         if response.status_code >= 500:
             raise UncertainPublication("YouTube service unavailable")
         raise ChannelError(f"YouTube request rejected (HTTP {response.status_code})")
+
+
+def _items(response: httpx.Response) -> list[object]:
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = None
+    items = payload.get("items") if isinstance(payload, dict) else None
+    if not isinstance(items, list):
+        raise UncertainPublication("YouTube did not return the list")
+    return items
 
 
 def _reasons(response: httpx.Response) -> set[str]:

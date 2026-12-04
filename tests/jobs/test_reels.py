@@ -459,6 +459,8 @@ def test_youtube_routes_only_own_and_factory_and_shares_token_and_budget(
     monkeypatch.setattr(tasks, "YouTubeTokenManager", manager)
     edits = Mock()
     monkeypatch.setattr(tasks, "apply_due_edits", edits)
+    replies = Mock()
+    monkeypatch.setattr(tasks, "post_due_replies", replies)
     tasks.publish_reels(settings, conn)
     assert [channel.name for channel in tasks.publish_one.call_args.args[2]] == [
         "facebook-reels"
@@ -475,6 +477,10 @@ def test_youtube_routes_only_own_and_factory_and_shares_token_and_budget(
     _, _, edit_channels, edit_token, *_ = edits.call_args.args
     assert edit_channels == {"youtube": factory_youtube._channel}
     assert edit_token("youtube") == "access"
+    # ADR 030: replies too.
+    _, _, reply_channels, reply_token, *_ = replies.call_args.args
+    assert reply_channels == {"youtube": factory_youtube._channel}
+    assert reply_token("youtube") == "access"
     manager.return_value.access_token.assert_called_once_with()
 
 
@@ -784,3 +790,16 @@ def test_failing_edits_do_not_hold_reels_and_fail_the_job(monkeypatch, settings)
     with pytest.raises(tasks._ChannelPublishingFailed, match="edits"):
         tasks.publish_reels(settings, conn)
     assert tasks._publish_items.call_count == 2  # own videos and project reels
+
+
+def test_failing_replies_do_not_hold_reels_and_fail_the_job(monkeypatch, settings):
+    conn = Mock()
+    conn.transaction.side_effect = nullcontext
+    conn.execute.return_value.fetchall.return_value = [(uuid4(),)]
+    monkeypatch.setattr(tasks, "TokenStore", Mock())
+    monkeypatch.setattr(tasks, "TokenCipher", Mock())
+    monkeypatch.setattr(tasks, "publish_one", Mock())
+    monkeypatch.setattr(tasks, "_publish_items", Mock())
+    monkeypatch.setattr(tasks, "post_due_replies", Mock(side_effect=KeyError("x")))
+    with pytest.raises(tasks._ChannelPublishingFailed, match="replies"):
+        tasks.publish_reels(settings, conn)

@@ -338,7 +338,8 @@ classified as a Short by YouTube automatically; the API has no Shorts flag.
 5. OAuth consent screen (Google Auth Platform): External, app name `postpilot`,
    scopes `youtube.upload` (covers `videos.insert` and `thumbnails.set`; for a
    Short set the thumbnail after processing has succeeded) and `youtube.force-ssl`
-   (`videos.list` and `videos.update` for edit releases, ADR 029; both tokens
+   (`videos.list` and `videos.update` for edit releases, ADR 029; `commentThreads.list`,
+   `comments.list`, `comments.insert` and `comments.delete` for reply releases, ADR 030; both tokens
    re-consented with both scopes 2026-12-04). A token without `youtube.force-ssl`
    still uploads; an edit then fails with "token lacks the youtube.force-ssl scope":
    consent again with both scopes and import the token.
@@ -373,6 +374,16 @@ Edit stuck or failed (ADR 029): `SELECT project, id, state, error, old_values FR
 project_edits ORDER BY updated_at DESC LIMIT 5;`. `old_values` holds each channel's
 title and description before the edit (`applied` true once that channel is done).
 `APPLYING` after a crashed run resumes by itself in the next run.
+
+A reply release (ADR 030) costs 1 unit to read the thread, 1 a page of its replies
+(read only when the thread has replies), 50 to post and 50 to delete. At most 20
+replies a project per Berlin day; the rest wait for the next day.
+
+Reply stuck or failed: `SELECT project, id, state, channel, reply_id, error FROM
+project_replies ORDER BY updated_at DESC LIMIT 5;`. `POSTING` after a crashed run
+resumes in the next run; it reads the thread first, so a reply that already reached
+YouTube fails as "already answered" instead of being posted twice. Delete in the
+posted notice queues `comments.delete` for the next `publish-projects` run.
 
 ## Extra accounts (ADR 027, done 2026-11-30 for `@plitkivtsi`)
 

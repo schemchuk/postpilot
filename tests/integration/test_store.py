@@ -134,6 +134,7 @@ def test_migration_up_noop_and_down(conn):
         "0027_tiktok_settings_channel",
         "0028_project_edits",
         "0029_project_replies",
+        "0030_project_reply_posting",
     ]
     migrate.up(conn)
     assert applied_migrations(conn) == initial
@@ -143,6 +144,10 @@ def test_migration_up_noop_and_down(conn):
             (id := uuid4(),),
         )
         conn.execute("DELETE FROM items WHERE id = %s", (id,))
+    assert "reply_id" in column_names(conn, "project_replies")
+    migrate.down(conn)
+    assert applied_migrations(conn) == initial[:29]
+    assert "reply_id" not in column_names(conn, "project_replies")
     assert "project_replies" in table_names(conn)
     migrate.down(conn)
     assert applied_migrations(conn) == initial[:28]

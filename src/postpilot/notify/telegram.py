@@ -498,6 +498,20 @@ class Notifier:
         }
         return self._send_long(text, markup)
 
+    def send_reply_result(
+        self, text: str, reply_uuid: UUID, buttons: str | None
+    ) -> int:
+        """Posted reply with Delete, or a failure with Retry / Skip (ADR 030 decision 5, ADR 022)."""
+        rows = {
+            "posted": [{"text": "Delete", "callback_data": f"rdelete:{reply_uuid}"}],
+            "failed": [
+                {"text": "Retry", "callback_data": f"rretry:{reply_uuid}"},
+                {"text": "Skip", "callback_data": f"rskip:{reply_uuid}"},
+            ],
+        }
+        markup = {"inline_keyboard": [rows[buttons]]} if buttons is not None else None
+        return self._send_long(text, markup)
+
     def send_edit_result(self, text: str, failed: UUID | None = None) -> int:
         """Old -> new after an edit; Retry / Skip when it failed (ADR 029 decision 6, ADR 022)."""
         markup = (
