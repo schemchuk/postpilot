@@ -451,7 +451,7 @@ ADRs: 026 (draft mode, caption to copy unchanged); 027 decision 5 (notice names 
 Accept: tests: the first message of every TikTok draft notice (short, split, no caption) has the button;
 the text of every message is unchanged; later messages of a split notice have no button.
 
-**T35a** Edit releases at intake (ADR 029 decisions 1-3, 5, 7). Owner Claude, reviewer Claude (self-review).
+**T35a** (DONE 2026-12-04, PR #101) Edit releases at intake (ADR 029 decisions 1-3, 5, 7). Owner Claude, reviewer Claude (self-review).
 `edit/<id>` releases with `target` and `title.txt` / `description.txt` / `cover.png` (at least one) are taken
 in for projects whose kinds list `edit`; the target must be a reel of the same project with a YouTube
 publication; stored as an edit item with the project's approval; tap preview shows the new values; rejected
