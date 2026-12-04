@@ -1,6 +1,6 @@
 # 029. Edit published YouTube videos from a project release
 
-Status: PROPOSED (2026-12-04; asked by the producer, its ADR 014; needs Volodymyr's "так")
+Status: ACCEPTED (Volodymyr, 2026-12-04; asked by the producer, its ADR 014)
 
 ## Context
 
