@@ -461,7 +461,7 @@ Accept: tests: valid edit taken in; unknown target, target of another project, t
 publication, no asset, oversize title / cover, unknown key rejected with a notice; `edit` without the kind
 in projects.toml rejected; widening `kinds` with `edit` fails projects-guard without the label.
 
-**T35b** Apply edits on YouTube (ADR 029 decisions 4, 6). Owner Claude, reviewer Claude (self-review).
+**T35b** (DONE 2026-12-04, PR #102) Apply edits on YouTube (ADR 029 decisions 4, 6). Owner Claude, reviewer Claude (self-review).
 At `release_at` (auto) or after Approve (tap): `videos.list` (snippet) -> keep old title and description ->
 `videos.update` part=snippet with the current categoryId -> `thumbnails.set` when a cover is given; result
 notice old -> new with the link; failure -> Retry / Skip (ADR 022); quota held like uploads. Runbook and
