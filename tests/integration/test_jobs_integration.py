@@ -29,7 +29,7 @@ def reset_job_state(conn):
             "TRUNCATE items, variants, publications, pending_edits, bot_state, tokens, "
             "inbox_updates, video_renders, video_publications, short_links, link_clicks, "
             "weekly_drafts, own_videos, own_video_updates, telegram_inbox, project_items, "
-            "tiktok_settings, project_edits"
+            "tiktok_settings, project_edits, project_replies"
         )
 
 

@@ -471,7 +471,7 @@ Accept: tests on recorded YouTube answers: update payload carries the label line
 `status` part; old values stored; deleted video -> failure notice; 403 scope -> clear notice; T30 table
 covers the edit payload.
 
-**T36a** (planned, ADR 030 accepted 2026-12-04) Reply releases at intake (ADR 030 decisions 1, 2, 4, 6). Owner Claude, reviewer Claude (self-review).
+**T36a** (DONE 2026-12-04) Reply releases at intake (ADR 030 decisions 1, 2, 4, 6). Owner Claude, reviewer Claude (self-review).
 `reply/<id>` releases with `target`, `comment` and `reply.txt` are taken in for projects whose kinds list
 `reply`; stored as a reply item with the project's approval; tap preview shows the comment id and the reply;
 rejected releases get one notice. No YouTube call yet.

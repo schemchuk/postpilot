@@ -45,6 +45,11 @@ AUTO_CONFIG = TAP_CONFIG + 'approval = "auto"\n'
         ),
         ((PROJECT,), (replace(PROJECT, kinds=("reel", "post")),), "kinds: added post"),
         ((PROJECT,), (replace(PROJECT, kinds=("reel", "edit")),), "kinds: added edit"),
+        (
+            (PROJECT,),
+            (replace(PROJECT, kinds=("reel", "reply")),),
+            "kinds: added reply",
+        ),
         ((PROJECT,), (replace(PROJECT, max_per_day=2),), "max_per_day: 1 -> 2"),
         ((AUTO,), (replace(AUTO, enabled=True),), "enabled: false -> true"),
         (

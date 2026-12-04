@@ -153,3 +153,46 @@ def test_edit_result_notice_puts_retry_and_skip_on_the_last_part():
     api.send_message.return_value = 3
     assert Notifier(api, 5).send_edit_result("ok") == 3
     api.send_message.assert_called_once_with(5, "ok", None)
+
+
+@pytest.mark.parametrize(
+    ("action", "approve"), [("rapprove", True), ("rreject", False)]
+)
+def test_reply_callback_checks_owner_chat_and_preview(monkeypatch, action, approve):
+    # ADR 030 decision 4: a tap project's reply waits for his Approve.
+    owner = 11
+    reply_uuid = uuid4()
+    replies = Mock()
+    replies.resolve_preview.side_effect = [True, False]
+    monkeypatch.setattr(
+        "postpilot.notify.approval.ProjectReplyStore", lambda conn: replies
+    )
+    api = Mock()
+    handler = ApprovalHandler(Mock(), api, owner, project_store=Mock())
+
+    def receive(sender, chat):
+        handler.handle_update(
+            {
+                "callback_query": {
+                    "id": "callback",
+                    "from": {"id": sender},
+                    "data": f"{action}:{reply_uuid}",
+                    "message": {"chat": {"id": chat}, "message_id": 10},
+                }
+            }
+        )
+
+    receive(owner, owner + 1)
+    replies.resolve_preview.assert_not_called()
+    receive(owner, owner)
+    receive(owner, owner)
+    assert [call.args for call in replies.resolve_preview.call_args_list] == [
+        (reply_uuid, 10, owner, approve)
+    ] * 2
+    assert [call.args[1] for call in api.send_message.call_args_list] == [
+        "Reply approved" if approve else "Reply rejected",
+        "Already handled",
+    ]
+    api.edit_message_reply_markup.assert_called_once_with(
+        owner, 10, {"inline_keyboard": []}
+    )

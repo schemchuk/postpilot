@@ -32,7 +32,8 @@ stops intake and holds pending publication.
 
 Use a regular published release (neither draft nor prerelease). Tag it
 `<kind>/<id>`, with kind `reel` or `post` as allowed by your project entry
-(kind `edit` changes a published video, see "Edit a published YouTube video").
+(kind `edit` changes a published video, see "Edit a published YouTube video";
+kind `reply` answers a comment, see "Reply to a YouTube comment").
 The ID must be 1–80 characters and match `[a-z0-9]+(?:-[a-z0-9]+)*` in full.
 Use lowercase ASCII letters and digits in groups separated by single hyphens.
 IDs are unique per project across both kinds.
@@ -227,6 +228,41 @@ An edit can be replaced on the same release until it starts applying. A failure
 (video deleted, token scope missing, cover changed since intake) sends Telegram
 Retry/Skip; Retry runs it again in the next run and does not repeat channels that
 already succeeded. When the YouTube quota is used up, the edit waits for a later run.
+
+## Reply to a YouTube comment
+
+Kind `reply` (ADR 030) posts Volodymyr's approved reply under a top-level
+comment on a video postpilot published on YouTube. Your project entry must list
+`reply` in `kinds` (a widening: Volodymyr's OK on the PR). The words are his:
+your project's own brain job writes the reply and he approves it; postpilot
+uses it as written.
+
+Tag `reply/<id>` (ID rules as above, unique among the project's replies). The
+manifest has exactly these keys:
+
+| Field | Required | Type and rules |
+| --- | --- | --- |
+| `v` | Yes | Integer `2`. |
+| `kind` | Yes | String `"reply"`. |
+| `id` | Yes | String, the tag suffix. |
+| `release_at` | Yes | As for reels. The reply is posted in the first run at or after it. |
+| `ai` | Yes | JSON boolean; it adds no label: a reply is his speech, not generated media. |
+| `target` | Yes | Tag of a reel of the same project, `reel/<id>`, published on YouTube by postpilot. |
+| `comment` | Yes | ID of the top-level comment (comment thread) on that video, 10-100 characters of `A-Z a-z 0-9 _ -`. A reply's own ID (with a dot) is not accepted. |
+
+Attach one asset:
+
+| Asset | Limits |
+| --- | --- |
+| `reply.txt` | UTF-8, 1-10,000 characters after trimming. Used as written, no AI label line. |
+
+Approval follows the project: `tap` shows the comment ID, a link to it and the
+reply with Approve/Reject; `auto` sends a notice. Replies do not count against
+`max_per_day`. A reply can be replaced on the same release until it is posted.
+
+Posting on YouTube (thread checks, 20 replies a day per project, Delete in the
+notice) arrives with postpilot's T36b; until then an accepted reply is stored
+and waits.
 
 ## What intake rejects
 

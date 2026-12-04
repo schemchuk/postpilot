@@ -22,6 +22,7 @@ from postpilot.notify.handles import account_label
 from postpilot.notify.telegram import Notifier, TelegramError, tiktok_preview
 from postpilot.projects import CHANNEL_NAMES, POST_CHANNELS, Project, Projects
 from postpilot.sources.project_edit import intake_edit, is_edit
+from postpilot.sources.project_reply import intake_reply, is_reply
 from postpilot.sources.release_assets import (
     _LIMITS,
     DownloadFailed,
@@ -42,6 +43,7 @@ from postpilot.store.project_items import (
     ProjectItem,
     ProjectItemStore,
 )
+from postpilot.store.project_replies import ProjectReplyStore
 from postpilot.store.tiktok_settings import TikTokSettingsStore
 from postpilot.video.label import (
     AI_IMAGE_CAPTION_LABEL,
@@ -55,7 +57,7 @@ logger = logging.getLogger(__name__)
 _REQUIRED = {"v", "kind", "id", "release_at", "ai"}
 _WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 _SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-_KINDS = {"reel", "post", "edit"}  # edit: ADR 029
+_KINDS = {"reel", "post", "edit", "reply"}  # edit: ADR 029, reply: ADR 030
 # ADR 028: Facebook and Instagram publish the Ukrainian version of a reel.
 META_CHANNELS = ("facebook", "instagram")
 _UA_PAIR = ("video_ua.mp4", "post_ua.txt")
@@ -208,7 +210,7 @@ def parse_manifest(
     except Rejected as error:
         raise Rejected(str(error).replace("payload", "manifest.json")) from None
     prefix, _, suffix = release.tag.partition("/")
-    if prefix != "edit":
+    if prefix not in {"edit", "reply"}:  # their own keys: read_edit, read_reply
         missing = _REQUIRED - data.keys()
         unknown = data.keys() - _REQUIRED - {"channels"}
         if missing or unknown:
@@ -241,8 +243,8 @@ def read_manifest(
     probe: Callable[[bytes], float] = _probe_duration,
 ) -> tuple[ProjectItem, bytes | None]:
     data, prefix, item_id = parse_manifest(release, project)
-    if prefix == "edit":
-        raise Rejected("edit releases are read by read_edit")
+    if prefix in {"edit", "reply"}:
+        raise Rejected(f"{prefix} releases are read by read_{prefix}")
     ai = data["ai"]
     if not isinstance(ai, bool):
         raise Rejected("ai must be a boolean")
@@ -469,6 +471,26 @@ def _intake(
                 now,
                 fingerprint,
                 edits,
+                notify,
+            )
+        except Rejected as error:
+            _reject(store, notify, project, release.tag, fingerprint, error)
+        return
+    if is_reply(release.tag):
+        replies = ProjectReplyStore(store.conn)
+        if replies.seen(project.key, release.tag, fingerprint):
+            return
+        try:
+            data, _, reply_id = parse_manifest(release, project)
+            intake_reply(
+                release,
+                project,
+                projects,
+                data,
+                reply_id,
+                now,
+                fingerprint,
+                replies,
                 notify,
             )
         except Rejected as error:
