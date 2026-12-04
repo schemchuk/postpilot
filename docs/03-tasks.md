@@ -471,6 +471,24 @@ Accept: tests on recorded YouTube answers: update payload carries the label line
 `status` part; old values stored; deleted video -> failure notice; 403 scope -> clear notice; T30 table
 covers the edit payload.
 
+**T36a** (planned, ADR 030 accepted 2026-12-04) Reply releases at intake (ADR 030 decisions 1, 2, 4, 6). Owner Claude, reviewer Claude (self-review).
+`reply/<id>` releases with `target`, `comment` and `reply.txt` are taken in for projects whose kinds list
+`reply`; stored as a reply item with the project's approval; tap preview shows the comment id and the reply;
+rejected releases get one notice. No YouTube call yet.
+ADRs: 030 (1, 2, 4, 6); 025 (manifest rules, rejections reported once, projects-guard for the `reply` kind).
+Accept: tests: valid reply taken in; unknown target, target of another project or without a YouTube
+publication, empty or oversize reply, bad comment id, unknown key rejected with a notice; `reply` without
+the kind rejected; widening `kinds` with `reply` fails projects-guard without the label.
+
+**T36b** (planned) Post replies on YouTube (ADR 030 decisions 2, 3, 4, 5). Owner Claude, reviewer Claude (self-review).
+At `release_at` (auto) or after Approve (tap): `commentThreads.list` -> checks -> `comments.insert`; notice
+with comment, reply and link; Delete button (`comments.delete`); 20 a day per project; failure -> Retry /
+Skip (ADR 022); quota held like uploads. Publishing contract and T30 table updated.
+ADRs: 030 (2, 3, 4, 5); 022 (Retry / Skip).
+Accept: tests on recorded YouTube answers: thread of another video, deleted comment, already answered
+-> failure, nothing posted; payload is the reply text as written; 21st reply of a day waits; Delete
+removes only a reply postpilot posted.
+
 ## Order
-T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014).
+T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27).
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.
