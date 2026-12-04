@@ -484,7 +484,28 @@ class Notifier:
                 ]
             ]
         }
-        for start in range(0, len(text), 2000):
+        return self._send_long(text, markup)
+
+    def send_edit_result(self, text: str, failed: UUID | None = None) -> int:
+        """Old -> new after an edit; Retry / Skip when it failed (ADR 029 decision 6, ADR 022)."""
+        markup = (
+            {
+                "inline_keyboard": [
+                    [
+                        {"text": "Retry", "callback_data": f"eretry:{failed}"},
+                        {"text": "Skip", "callback_data": f"eskip:{failed}"},
+                    ]
+                ]
+            }
+            if failed is not None
+            else None
+        )
+        return self._send_long(text, markup)
+
+    def _send_long(self, text: str, markup: dict[str, Any] | None) -> int:
+        """Text in 2000-character parts; the buttons go on the last part."""
+        message_id = 0
+        for start in range(0, max(len(text), 1), 2000):
             end = start + 2000
             message_id = self.api.send_message(
                 self.chat_id, text[start:end], markup if end >= len(text) else None

@@ -19,3 +19,14 @@ def _fixed_projects_file(tmp_path_factory, monkeypatch):
     if not path.exists():
         path.write_text(BEEKEEPER_ONLY)
     monkeypatch.setenv("PROJECTS_FILE", str(path))
+
+
+@pytest.fixture(autouse=True)
+def _no_edit_apply(monkeypatch):
+    """publish_reels tests mock the database for reels; edits (ADR 029) are tested on their own.
+
+    A test that checks the wiring patches tasks.apply_due_edits itself.
+    """
+    from postpilot.jobs import tasks
+
+    monkeypatch.setattr(tasks, "apply_due_edits", lambda *args, **kwargs: None)

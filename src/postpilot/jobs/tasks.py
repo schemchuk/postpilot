@@ -65,6 +65,7 @@ from postpilot.engagement.job import (
 )
 from postpilot.engagement.store import EngagementStore
 from postpilot.engagement.threads import ThreadsEngagementClient, ThreadsReplyClient
+from postpilot.jobs.edits import apply_due_edits, release_cover
 from postpilot.links.shortio import ShortioClient, tracked_link
 from postpilot.links.store import LinkStore
 from postpilot.notify.approval import ApprovalHandler
@@ -86,6 +87,7 @@ from postpilot.sources.telegram import TelegramInbox
 from postpilot.stats import StatsStore
 from postpilot.store.bot_state import BotState
 from postpilot.store.own_videos import OwnVideo, OwnVideoStore
+from postpilot.store.project_edits import ProjectEditStore
 from postpilot.store.project_items import ProjectItemStore
 from postpilot.store.repo import ItemRepo
 from postpilot.store.tiktok_settings import TikTokSettingsStore
@@ -800,6 +802,28 @@ def publish_reels(
             except _ChannelPublishingFailed:
                 own_video_failed = True
 
+        edits_failed = False
+        if not config_invalid:
+            # ADR 029 decisions 4, 6: edits share the YouTube channels and their quota.
+            try:
+                apply_due_edits(
+                    ProjectEditStore(conn),
+                    projects,
+                    {
+                        channel.name: channel
+                        for channel in (*reel_channels, *account_channels)
+                        if isinstance(channel, YouTubeChannel)
+                    },
+                    read_token,
+                    partial(release_cover, client, projects),
+                    notifier,
+                    _now(),
+                )
+            # Reels still publish; the job fails at the end so the run shows red.
+            except Exception as error:  # noqa: BLE001
+                edits_failed = True
+                logger.warning("Applying edits failed (%s)", type(error).__name__)
+
         due = [] if config_invalid else project_items.list_due_item_ids(_now())
         if due:
             assets = FactoryAssets(project_items, client, projects)
@@ -856,6 +880,8 @@ def publish_reels(
             )
         if own_video_failed:
             raise _ChannelPublishingFailed("Channel publishing failed")
+        if edits_failed:
+            raise _ChannelPublishingFailed("Applying edits failed")
 
 
 def check_tokens(settings: Settings, conn: Connection[TupleRow]) -> None:

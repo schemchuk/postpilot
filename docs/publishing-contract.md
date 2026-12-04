@@ -31,7 +31,8 @@ stops intake and holds pending publication.
 ## Tag and manifest
 
 Use a regular published release (neither draft nor prerelease). Tag it
-`<kind>/<id>`, with kind `reel` or `post` as allowed by your project entry.
+`<kind>/<id>`, with kind `reel` or `post` as allowed by your project entry
+(kind `edit` changes a published video, see "Edit a published YouTube video").
 The ID must be 1–80 characters and match `[a-z0-9]+(?:-[a-z0-9]+)*` in full.
 Use lowercase ASCII letters and digits in groups separated by single hyphens.
 IDs are unique per project across both kinds.
@@ -183,6 +184,49 @@ the SHA-256 of assets it downloads again. It rechecks post text and image
 assets, and checks reel media when it fetches it. Reel captions are taken from
 intake. A missing release or required asset, or a hash mismatch on a new upload
 path, can fail publication and produce a Telegram Retry/Skip prompt.
+
+## Edit a published YouTube video
+
+Kind `edit` (ADR 029) gives a video postpilot already published on YouTube a new
+title, description or cover. Your project entry must list `edit` in `kinds`
+(a widening: Volodymyr's OK on the PR). Only YouTube channels are edited;
+other networks keep what they published.
+
+Tag `edit/<id>` (ID rules as above, unique among the project's edits). The
+manifest has exactly these keys:
+
+| Field | Required | Type and rules |
+| --- | --- | --- |
+| `v` | Yes | Integer `2`. |
+| `kind` | Yes | String `"edit"`. |
+| `id` | Yes | String, the tag suffix. |
+| `release_at` | Yes | As for reels. The edit is applied in the first run at or after it. |
+| `ai` | Yes | JSON boolean; must match the target reel's `ai`. |
+| `target` | Yes | Tag of a reel of the same project, `reel/<id>`, published on YouTube by postpilot. A YouTube video ID is not accepted. |
+
+Attach at least one of these assets; a missing one leaves that part as it is:
+
+| Asset | Limits |
+| --- | --- |
+| `title.txt` | UTF-8, 1-100 characters after trimming. |
+| `description.txt` | UTF-8, at most 5,000 bytes on YouTube including the AI label line. Used as written. |
+| `cover.png` | PNG, at most 2,097,152 bytes. |
+
+The edit goes to every YouTube channel of the project where the target reel was
+published. Approval follows the project: `tap` shows a preview with
+Approve/Reject, `auto` sends a notice. Edits do not count against `max_per_day`.
+
+When the edit is applied, postpilot reads the video's current title and
+description, keeps them, then updates only the video's snippet (title,
+description; category, tags and language stay as read) and sets the cover.
+A description of an `ai: true` reel gets the account's AI label line again,
+and YouTube's altered-content flag is never changed. Telegram shows old and new
+values with the video link. To undo, release a second edit with the old values.
+
+An edit can be replaced on the same release until it starts applying. A failure
+(video deleted, token scope missing, cover changed since intake) sends Telegram
+Retry/Skip; Retry runs it again in the next run and does not repeat channels that
+already succeeded. When the YouTube quota is used up, the edit waits for a later run.
 
 ## What intake rejects
 

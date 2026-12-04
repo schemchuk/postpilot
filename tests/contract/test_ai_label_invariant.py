@@ -610,3 +610,66 @@ def test_reel_adapters_reject_unlabelled_ai_video(target):
         reel = ReelVideo(VIDEO, TEXT, 20, True, tiktok=TikTokChoice("SELF_ONLY"))
         with pytest.raises(ChannelError, match="AI-generated video label is required"):
             channel.publish_with_ref(reel, TOKEN, None, Mock(), claimed_at=NOW)
+
+
+# ADR 029 decision 4 (T35b): an edit of a published video keeps the label line and sends
+# only the snippet part, so containsSyntheticMedia stays as uploaded.
+EDIT_CASES = ((None, AI_VIDEO_CAPTION_LABEL), (ACCOUNT, ACCOUNT_LABEL))
+
+
+def test_every_edit_adapter_has_an_ai_label_case():
+    editors = set()
+    for module_info in pkgutil.walk_packages(
+        channels.__path__, f"{channels.__name__}."
+    ):
+        module = import_module(module_info.name)
+        for _, cls in inspect.getmembers(module, inspect.isclass):
+            if cls.__module__ == module.__name__ and callable(
+                getattr(cls, "apply_edit", None)
+            ):
+                editors.add(cls)
+    assert editors == {YouTubeChannel}, "Add edit AI-label cases for new editors"
+
+
+@pytest.mark.parametrize("ai", [False, True])
+@pytest.mark.parametrize(("account", "label"), EDIT_CASES)
+def test_ai_label_in_edit_payload(account, label, ai):
+    sent = []
+
+    def route(request):
+        if request.method == "GET":
+            snippet = {"title": "Alt", "description": "Alt.", "categoryId": "22"}
+            return httpx.Response(200, json={"items": [{"snippet": snippet}]})
+        sent.append(request)
+        return httpx.Response(200, json={"id": "abc"})
+
+    with httpx.Client(transport=httpx.MockTransport(route)) as client:
+        options = {"account": account} if account is not None else {}
+        YouTubeChannel(client, **options).apply_edit(
+            "abc",
+            TOKEN,
+            title=None,
+            description=TEXT,
+            ai=ai,
+            cover=None,
+            keep_old=Mock(),
+        )
+    (request,) = sent
+    assert dict(request.url.params) == {"part": "snippet"}
+    payload = json.loads(request.content)
+    assert "status" not in payload
+    assert field(payload, YOUTUBE.flag) is None
+    caption = field(payload, YOUTUBE.caption)
+    assert TEXT in caption
+    for candidate in (
+        AI_AVATAR_CAPTION_LABEL,
+        AI_VIDEO_CAPTION_LABEL,
+        AI_IMAGE_CAPTION_LABEL,
+        AI_VIDEO_CAPTION_LABEL_UA,
+        ACCOUNT_LABEL,
+    ):
+        if ai and candidate == label:
+            assert caption.splitlines().count(candidate) == 1
+            assert caption.endswith(f"\n\n{label}")
+        else:
+            assert candidate not in caption

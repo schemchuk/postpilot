@@ -88,3 +88,68 @@ def test_edit_callback_checks_owner_chat_and_preview(monkeypatch, action, approv
     api.edit_message_reply_markup.assert_called_once_with(
         owner, 10, {"inline_keyboard": []}
     )
+
+
+@pytest.mark.parametrize(("action", "retry"), [("eretry", True), ("eskip", False)])
+def test_edit_failure_callback_checks_owner_chat_and_message(
+    monkeypatch, action, retry
+):
+    """ADR 022 Retry / Skip on an edit failure notice (ADR 029, T35b)."""
+    owner = 11
+    edit_uuid = uuid4()
+    edits = Mock()
+    edits.resolve_failed.side_effect = [True, False]
+    monkeypatch.setattr(
+        "postpilot.notify.approval.ProjectEditStore", lambda conn: edits
+    )
+    api = Mock()
+    handler = ApprovalHandler(Mock(), api, owner, project_store=Mock())
+
+    def receive(chat):
+        handler.handle_update(
+            {
+                "callback_query": {
+                    "id": "callback",
+                    "from": {"id": owner},
+                    "data": f"{action}:{edit_uuid}",
+                    "message": {"chat": {"id": chat}, "message_id": 12},
+                }
+            }
+        )
+
+    receive(owner + 1)
+    edits.resolve_failed.assert_not_called()
+    receive(owner)
+    receive(owner)
+    assert [call.args for call in edits.resolve_failed.call_args_list] == [
+        (edit_uuid, 12, retry)
+    ] * 2
+    assert [call.args[1] for call in api.send_message.call_args_list] == [
+        "Retry queued" if retry else "Skipped",
+        "Already handled",
+    ]
+    api.edit_message_reply_markup.assert_called_once_with(
+        owner, 12, {"inline_keyboard": []}
+    )
+
+
+def test_edit_result_notice_puts_retry_and_skip_on_the_last_part():
+    from postpilot.notify.telegram import Notifier
+
+    api = Mock(**{"send_message.side_effect": [1, 2]})
+    edit_uuid = uuid4()
+    assert Notifier(api, 5).send_edit_result("x" * 2500, edit_uuid) == 2
+    first, last = api.send_message.call_args_list
+    assert first.args == (5, "x" * 2000, None)
+    assert last.args[2] == {
+        "inline_keyboard": [
+            [
+                {"text": "Retry", "callback_data": f"eretry:{edit_uuid}"},
+                {"text": "Skip", "callback_data": f"eskip:{edit_uuid}"},
+            ]
+        ]
+    }
+    api.reset_mock(side_effect=True)
+    api.send_message.return_value = 3
+    assert Notifier(api, 5).send_edit_result("ok") == 3
+    api.send_message.assert_called_once_with(5, "ok", None)
