@@ -1,10 +1,11 @@
 # AGENTS.md — postpilot (working name)
 
-Uses Volodymyr's brain: his rules for coding agents (language, gates, interview, git, merge,
-safety, secrets, several agents) come into every Claude Code session from the brain plugin.
-Agents without the plugin (Codex) read `~/.local/share/brain/rules/*.md` at session start.
-This file holds project facts and project rules only; where it says more than the brain,
-this file wins here.
+Read and follow `CLAUDE.md` for project-specific facts and constraints.
+
+Volodymyr's shared coding-agent rules live in `~/.local/share/brain/rules/*.md` and may be
+provided by the brain plugin. If the plugin does not provide them, read those files directly.
+Do not copy shared rules here. When a project-specific rule is more specific, the project
+rule takes precedence.
 
 ## His texts
 Volodymyr writes his own texts in Ukrainian in Telegram. Never rewrite his texts beyond what
