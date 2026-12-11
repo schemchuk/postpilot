@@ -46,3 +46,9 @@ Options:
 - No more manual DB transitions after a failed publication.
 - Failure reasons reach Telegram, not only the database.
 - One new message type and two callback prefixes; no migration, no workflow or secret change.
+
+## Amendment 2026-12-11 (T38, the producer's finding)
+A Retry on a project reel (`source = project`) now dispatches `publish-projects.yml` from
+poll-telegram right after FAILED -> PUBLISHING, with the workflow's own token
+(`actions: write`). Before, the reel waited up to an hour for the scheduled run. If the dispatch
+fails, the scheduled run still publishes it.

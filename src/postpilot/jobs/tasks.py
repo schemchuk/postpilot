@@ -382,6 +382,37 @@ def poll_engagement(settings: Settings, conn: Connection[TupleRow]) -> None:
         )
 
 
+PUBLISH_PROJECTS_WORKFLOW = "publish-projects.yml"
+
+
+def _dispatch_publish_projects(client: httpx.Client, token: str | None) -> None:
+    """Start publish-projects now (T38) with the workflow's own token. Without it or
+    GITHUB_REPOSITORY (local runs) or on any GitHub error the item stays PUBLISHING and
+    the next scheduled run publishes it."""
+    repository = os.environ.get("GITHUB_REPOSITORY")
+    if not token or not repository:
+        logger.info("publish-projects not dispatched: no workflow token")
+        return
+    try:
+        response = client.post(
+            f"https://api.github.com/repos/{repository}/actions/workflows/"
+            f"{PUBLISH_PROJECTS_WORKFLOW}/dispatches",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28",
+            },
+            json={"ref": "main"},
+            timeout=10,
+        )
+        response.raise_for_status()
+    except httpx.HTTPError as error:
+        logger.warning(
+            "publish-projects dispatch failed (%s); the next run publishes",
+            type(error).__name__,
+        )
+
+
 def poll_telegram(settings: Settings, conn: Connection[TupleRow]) -> None:
     repo = ItemRepo(conn)
     store = TokenStore(conn, TokenCipher(settings.token_encryption_key))
@@ -400,6 +431,8 @@ def poll_telegram(settings: Settings, conn: Connection[TupleRow]) -> None:
     def retry_item(item_id: UUID) -> None:
         item = repo.get_item(item_id)
         if item is not None and item.source == "project":
+            # Project reels publish in publish-projects (ffmpeg); start it now, not at :00 (T38).
+            _dispatch_publish_projects(client, settings.github_token)
             return
         try:
             publish([item_id])
