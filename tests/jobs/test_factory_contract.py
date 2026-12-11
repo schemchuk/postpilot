@@ -8,7 +8,7 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from postpilot.channels.base import ChannelError, UncertainPublication
+from postpilot.channels.base import ChannelError, ChannelHeld, UncertainPublication
 from postpilot.channels.facebook_reels import FacebookReelsChannel
 from postpilot.channels.factory import (
     FactoryAssets,
@@ -167,6 +167,58 @@ def test_factory_video_checks_and_caches_release_asset(mode, reason):
             else:
                 assert fetcher.video(reel.id) == VIDEO
     assert len(requested) == (2 if mode in {"ok", "size", "redirect"} else 1)
+
+
+@pytest.mark.parametrize("where", ["release", "asset"])
+@pytest.mark.parametrize("failure", [502, 503, 429, "network"])
+def test_a_github_blip_holds_the_reel_for_the_next_run(where, failure):
+    """T37: 2026-12-11 one failed read of reel/013 failed the reel on every channel."""
+    requested = []
+    down = [True]
+
+    def route(request):
+        requested.append(request.url.host)
+        failing = down[0] and (request.url.host == "api.github.com") == (
+            where == "release"
+        )
+        if failing:
+            if failure == "network":
+                raise httpx.ConnectError("GitHub is down", request=request)
+            return httpx.Response(failure)
+        if request.url.host == "api.github.com":
+            return httpx.Response(
+                200,
+                json={
+                    "assets": [
+                        {
+                            "name": "video.mp4",
+                            "size": len(VIDEO),
+                            "browser_download_url": URL,
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(200, content=VIDEO)
+
+    with httpx.Client(transport=httpx.MockTransport(route)) as client:
+        fetcher = assets(client, size=len(VIDEO))
+        reel = item(ItemState.PUBLISHING)
+        with pytest.raises(ChannelHeld, match="unreachable|could not download"):
+            fetcher.video(reel.id)
+        down[0] = False  # the next run reads GitHub again instead of a cached failure
+        assert fetcher.video(reel.id) == VIDEO
+
+
+@pytest.mark.parametrize("status", [404, 403])
+def test_a_missing_release_still_fails(status):
+    def route(request):
+        return httpx.Response(status)
+
+    with (
+        httpx.Client(transport=httpx.MockTransport(route)) as client,
+        pytest.raises(ChannelError, match="is unavailable"),
+    ):
+        assets(client, size=len(VIDEO)).video(item(ItemState.PUBLISHING).id)
 
 
 def test_linkedin_verbatim_and_uncertain_recovery_by_video_id():

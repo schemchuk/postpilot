@@ -40,7 +40,16 @@ class Rejected(ValueError):
 
 
 class DownloadFailed(Rejected):
-    pass
+    """GitHub could not be read: a network error or an HTTP error status (`status`)."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+
+    @property
+    def transient(self) -> bool:
+        """A network error, 408, 429 or 5xx: reading again later may succeed (T37)."""
+        return self.status is None or self.status in {408, 429} or self.status >= 500
 
 
 def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -95,6 +104,12 @@ def _asset_url(url: httpx.URL, repo: str, *, redirect: bool = False) -> bool:
     )
 
 
+def _status(error: httpx.HTTPError) -> int | None:
+    if isinstance(error, httpx.HTTPStatusError):
+        return error.response.status_code
+    return None
+
+
 def _asset(client: httpx.Client, url: httpx.URL, repo: str, name: str) -> bytes:
     limit = _LIMITS[name]
     data = bytearray()
@@ -112,8 +127,10 @@ def _asset(client: httpx.Client, url: httpx.URL, repo: str, name: str) -> bytes:
                         raise Rejected(f"{name} exceeds {limit} bytes")
                     data.extend(chunk)
                 return bytes(data)
-    except httpx.HTTPError:
-        raise DownloadFailed(f"could not download asset {name}") from None
+    except httpx.HTTPError as error:
+        raise DownloadFailed(
+            f"could not download asset {name}", _status(error)
+        ) from None
     except httpx.InvalidURL:
         raise Rejected(f"could not download asset {name}") from None
     raise Rejected(f"too many download redirects for {name}")
@@ -215,8 +232,10 @@ class ProjectRelease:
                 self.metadata[name] = asset
         except Rejected:
             raise
-        except httpx.HTTPError:
-            raise DownloadFailed(f"could not read release {tag}") from None
+        except httpx.HTTPError as error:
+            raise DownloadFailed(
+                f"could not read release {tag}", _status(error)
+            ) from None
         except (ValueError, KeyError, TypeError):
             raise Rejected(f"could not read release {tag}") from None
 

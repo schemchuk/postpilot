@@ -24,7 +24,7 @@ from postpilot.channels.threads import ThreadsChannel
 from postpilot.core.models import Item, Variant
 from postpilot.core.tiktok import TikTokChoice
 from postpilot.projects import Projects
-from postpilot.sources.release_assets import ProjectRelease, Rejected
+from postpilot.sources.release_assets import DownloadFailed, ProjectRelease, Rejected
 from postpilot.store.project_items import Asset, ProjectItem, ProjectItemStore
 from postpilot.video.label import AI_VIDEO_CAPTION_LABEL, AI_VIDEO_CAPTION_SUFFIX_UA
 from postpilot.video.publisher import VideoChannel
@@ -84,6 +84,12 @@ class FactoryAssets:
                 if project is None:
                     raise ChannelError("Project release repository is unavailable")
                 self._release = ProjectRelease(self.client, project.repo, reel.tag)
+            except DownloadFailed as error:
+                if error.transient:  # T37: a GitHub blip waits for the next run
+                    raise ChannelHeld(
+                        f"Factory release {reel.tag} is unreachable"
+                    ) from None
+                self._errors["release"] = f"Factory release {reel.tag} is unavailable"
             except Rejected:
                 self._errors["release"] = f"Factory release {reel.tag} is unavailable"
         if self._release is None:
@@ -126,6 +132,10 @@ class FactoryAssets:
                         f"Factory asset {name} must have a PNG signature"
                     )
                 self._downloads[name] = data
+            except DownloadFailed as error:
+                if error.transient:  # T37: a GitHub blip waits for the next run
+                    raise ChannelHeld(f"Factory {error}") from None
+                self._errors[name] = f"Factory {error}"
             except Rejected as error:
                 self._errors[name] = f"Factory {error}"
             except ChannelError as error:
