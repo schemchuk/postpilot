@@ -489,6 +489,16 @@ Accept: tests on recorded YouTube answers: thread of another video, deleted comm
 -> failure, nothing posted; payload is the reply text as written; 21st reply of a day waits; Delete
 removes only a reply postpilot posted.
 
+**T37** (asked by the producer, his word 2026-12-11) A GitHub blip holds a project reel instead of failing it. Owner Claude, reviewer Claude (self-review).
+On 2026-12-11 one failed read of `reel/013-20261211` (17:39 UTC) failed the hivewood reel on all four
+channels; the release was fine minutes later, but the item waited in FAILED for a Retry press.
+`DownloadFailed` now keeps the HTTP status; a network error, 408, 429 or 5xx while reading a project
+release or downloading its asset raises `ChannelHeld` (claim released, not cached, the next
+publish-projects run reads GitHub again). 4xx such as a deleted release stays a failure as before.
+ADRs: 025 (project releases), 022 (Retry / Skip stays for real failures), 013 (no double publication).
+Accept: tests: 502/503/429/network on the release or the asset -> held, the next read publishes;
+404/403 -> failure "is unavailable" as before.
+
 ## Order
-T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27).
+T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 (asked by the producer).
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.
