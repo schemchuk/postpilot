@@ -76,7 +76,11 @@ def test_scheduled_workflow(name, cron):
         else None
     )
     assert triggers == {"schedule": [{"cron": cron}], "workflow_dispatch": dispatch}
-    assert workflow["permissions"] == {"contents": "read"}
+    # T38: only poll-telegram may start another workflow (a Retry starts publish-projects)
+    expected = {"contents": "read"}
+    if name == "poll-telegram":
+        expected["actions"] = "write"
+    assert workflow["permissions"] == expected
     assert workflow["concurrency"] == {"group": name, "cancel-in-progress": False}
     for job in workflow["jobs"].values():
         assert "permissions" not in job

@@ -860,3 +860,74 @@ def test_poll_processes_failed_retry_and_next_update(
         assert (
             api.send_message.call_args_list[1].args[1].endswith("\nlinkedin: rejected")
         )
+
+
+def retry_update(chat_id, item_id):
+    return [
+        (
+            51,
+            {
+                "update_id": 51,
+                "callback_query": {
+                    "from": {"id": chat_id},
+                    "id": "retry-button",
+                    "data": f"retry:{item_id}",
+                    "message": {"chat": {"id": chat_id}, "message_id": 21},
+                },
+            },
+        )
+    ]
+
+
+def test_retry_of_a_project_reel_starts_publish_projects_now(
+    settings, repo, inbox, api, monkeypatch
+):
+    """T38: 2026-12-11 a Retry on hivewood reel/013 waited for the hourly publish-projects."""
+    item_id = uuid4()
+    repo.get_item.return_value = SimpleNamespace(id=item_id, source="project")
+    inbox.pending.return_value = retry_update(settings.telegram_chat_id, item_id)
+    text_publisher = Mock()
+    monkeypatch.setattr(tasks, "_publisher", text_publisher)
+    dispatched = Mock()
+    monkeypatch.setattr(tasks, "_dispatch_publish_projects", dispatched)
+
+    tasks.poll_telegram(settings, None)
+
+    repo.resolve_failed_item.assert_called_once_with(item_id, ItemState.PUBLISHING, 21)
+    dispatched.assert_called_once()
+    text_publisher.assert_not_called()  # the reel itself is published by publish-projects
+
+
+def test_dispatch_posts_to_the_publish_projects_workflow(monkeypatch):
+    seen = []
+
+    def route(request):
+        seen.append(request)
+        return httpx.Response(204)
+
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/postpilot")
+    with httpx.Client(transport=httpx.MockTransport(route)) as client:
+        tasks._dispatch_publish_projects(client, "workflow-token")
+    (request,) = seen
+    assert str(request.url) == (
+        "https://api.github.com/repos/owner/postpilot/actions/workflows/"
+        "publish-projects.yml/dispatches"
+    )
+    assert request.headers["Authorization"] == "Bearer workflow-token"
+    assert request.content == b'{"ref":"main"}'
+
+
+@pytest.mark.parametrize("failure", ["no-token", 403, "network"])
+def test_a_failed_dispatch_leaves_the_reel_for_the_next_run(
+    monkeypatch, caplog, failure
+):
+    def route(request):
+        if failure == "network":
+            raise httpx.ConnectError("down", request=request)
+        return httpx.Response(failure)
+
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/postpilot")
+    token = None if failure == "no-token" else "workflow-token"
+    with httpx.Client(transport=httpx.MockTransport(route)) as client:
+        tasks._dispatch_publish_projects(client, token)  # never raises
+    assert "workflow-token" not in caplog.text

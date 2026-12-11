@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: write  # T38: a Retry on a project reel starts publish-projects at once
 concurrency:
   group: poll-telegram
   cancel-in-progress: false
