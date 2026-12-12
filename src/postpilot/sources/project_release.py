@@ -616,7 +616,13 @@ def scan_projects(
                         release, project, projects, store, notify, now, tiktok_creator
                     )
                 except DownloadFailed as error:
-                    logger.warning("Project %s %s: %s", project.key, release.tag, error)
+                    logger.warning(
+                        "Project %s %s: %s (%s)",
+                        project.key,
+                        release.tag,
+                        error,
+                        error.detail,
+                    )
                     ok = False
                 except TelegramError:
                     logger.warning(

@@ -216,9 +216,44 @@ def test_a_missing_release_still_fails(status):
 
     with (
         httpx.Client(transport=httpx.MockTransport(route)) as client,
-        pytest.raises(ChannelError, match="is unavailable"),
+        pytest.raises(ChannelError, match=rf"is unavailable \(HTTP {status}\)"),
     ):
         assets(client, size=len(VIDEO)).video(item(ItemState.PUBLISHING).id)
+
+
+@pytest.mark.parametrize("where", ["release", "asset"])
+@pytest.mark.parametrize(
+    "headers", [{"x-ratelimit-remaining": "0"}, {"retry-after": "60"}]
+)
+def test_a_github_rate_limit_403_holds_the_reel(where, headers):
+    """T39: 2026-12-12 18:02 UTC reel/014 failed on a non-transient GitHub answer."""
+    down = [True]
+
+    def route(request):
+        if down[0] and (request.url.host == "api.github.com") == (where == "release"):
+            return httpx.Response(403, headers=headers)
+        if request.url.host == "api.github.com":
+            return httpx.Response(
+                200,
+                json={
+                    "assets": [
+                        {
+                            "name": "video.mp4",
+                            "size": len(VIDEO),
+                            "browser_download_url": URL,
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(200, content=VIDEO)
+
+    with httpx.Client(transport=httpx.MockTransport(route)) as client:
+        fetcher = assets(client, size=len(VIDEO))
+        reel = item(ItemState.PUBLISHING)
+        with pytest.raises(ChannelHeld, match="HTTP 403 rate limit"):
+            fetcher.video(reel.id)
+        down[0] = False
+        assert fetcher.video(reel.id) == VIDEO
 
 
 def test_linkedin_verbatim_and_uncertain_recovery_by_video_id():
