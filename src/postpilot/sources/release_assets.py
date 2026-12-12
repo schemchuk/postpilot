@@ -42,14 +42,30 @@ class Rejected(ValueError):
 class DownloadFailed(Rejected):
     """GitHub could not be read: a network error or an HTTP error status (`status`)."""
 
-    def __init__(self, message: str, status: int | None = None) -> None:
+    def __init__(
+        self, message: str, status: int | None = None, *, rate_limited: bool = False
+    ) -> None:
         super().__init__(message)
         self.status = status
+        self.rate_limited = rate_limited
 
     @property
     def transient(self) -> bool:
-        """A network error, 408, 429 or 5xx: reading again later may succeed (T37)."""
-        return self.status is None or self.status in {408, 429} or self.status >= 500
+        """A network error, 408, 429, 5xx (T37) or a rate-limit 403 (T39): reading
+        again later may succeed."""
+        return (
+            self.status is None
+            or self.status in {408, 429}
+            or self.status >= 500
+            or (self.status == 403 and self.rate_limited)
+        )
+
+    @property
+    def detail(self) -> str:
+        """The HTTP status for logs and notices (T39), e.g. "HTTP 404"."""
+        if self.status is None:
+            return "network error"
+        return f"HTTP {self.status}" + (" rate limit" if self.rate_limited else "")
 
 
 def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -104,10 +120,16 @@ def _asset_url(url: httpx.URL, repo: str, *, redirect: bool = False) -> bool:
     )
 
 
-def _status(error: httpx.HTTPError) -> int | None:
-    if isinstance(error, httpx.HTTPStatusError):
-        return error.response.status_code
-    return None
+def _failed(message: str, error: httpx.HTTPError) -> DownloadFailed:
+    if not isinstance(error, httpx.HTTPStatusError):
+        return DownloadFailed(message)
+    response = error.response
+    # T39: GitHub answers an exhausted rate limit with 403 and says so in headers.
+    rate_limited = response.status_code == 403 and (
+        response.headers.get("x-ratelimit-remaining") == "0"
+        or "retry-after" in response.headers
+    )
+    return DownloadFailed(message, response.status_code, rate_limited=rate_limited)
 
 
 def _asset(client: httpx.Client, url: httpx.URL, repo: str, name: str) -> bytes:
@@ -128,9 +150,7 @@ def _asset(client: httpx.Client, url: httpx.URL, repo: str, name: str) -> bytes:
                     data.extend(chunk)
                 return bytes(data)
     except httpx.HTTPError as error:
-        raise DownloadFailed(
-            f"could not download asset {name}", _status(error)
-        ) from None
+        raise _failed(f"could not download asset {name}", error) from None
     except httpx.InvalidURL:
         raise Rejected(f"could not download asset {name}") from None
     raise Rejected(f"too many download redirects for {name}")
@@ -233,9 +253,7 @@ class ProjectRelease:
         except Rejected:
             raise
         except httpx.HTTPError as error:
-            raise DownloadFailed(
-                f"could not read release {tag}", _status(error)
-            ) from None
+            raise _failed(f"could not read release {tag}", error) from None
         except (ValueError, KeyError, TypeError):
             raise Rejected(f"could not read release {tag}") from None
 

@@ -87,9 +87,11 @@ class FactoryAssets:
             except DownloadFailed as error:
                 if error.transient:  # T37: a GitHub blip waits for the next run
                     raise ChannelHeld(
-                        f"Factory release {reel.tag} is unreachable"
+                        f"Factory release {reel.tag} is unreachable ({error.detail})"
                     ) from None
-                self._errors["release"] = f"Factory release {reel.tag} is unavailable"
+                self._errors["release"] = (
+                    f"Factory release {reel.tag} is unavailable ({error.detail})"
+                )
             except Rejected:
                 self._errors["release"] = f"Factory release {reel.tag} is unavailable"
         if self._release is None:
@@ -134,8 +136,8 @@ class FactoryAssets:
                 self._downloads[name] = data
             except DownloadFailed as error:
                 if error.transient:  # T37: a GitHub blip waits for the next run
-                    raise ChannelHeld(f"Factory {error}") from None
-                self._errors[name] = f"Factory {error}"
+                    raise ChannelHeld(f"Factory {error} ({error.detail})") from None
+                self._errors[name] = f"Factory {error} ({error.detail})"
             except Rejected as error:
                 self._errors[name] = f"Factory {error}"
             except ChannelError as error:

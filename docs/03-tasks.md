@@ -509,6 +509,17 @@ ADRs: 022 (Retry, amended: project reels no longer wait for the hourly run), 017
 Accept: tests: a project Retry dispatches once and publishes nothing in poll-telegram; the dispatch
 posts `{"ref":"main"}` to publish-projects.yml; no token, 403 or a network error never raises.
 
+**T39** (Volodymyr 2026-12-12) A GitHub rate-limit 403 holds a project reel; failures name the HTTP status. Owner Claude, reviewer Claude (self-review).
+On 2026-12-12 18:02 UTC one read of hivewood `reel/014-20261212` (published 17:14 UTC, unchanged) got a
+non-transient GitHub answer and failed the reel on all four channels; the status was not logged, a manual
+Retry at 18:54 published it. Now a 403 that GitHub marks as a rate limit (`x-ratelimit-remaining: 0` or
+`retry-after`) is transient like 429 (T37): the reel is held for the next run. A plain 403 or 404 stays a
+failure. Every release or asset failure names its status ("HTTP 404", "HTTP 403 rate limit", "network
+error") in the channel error and the intake log.
+ADRs: 025 (project releases), 022 (Retry / Skip stays for real failures), 013.
+Accept: tests: rate-limit 403 (either header) on the release or the asset -> held, the next read publishes;
+plain 403/404 -> failure "is unavailable (HTTP 403|404)".
+
 ## Order
-T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer).
+T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39.
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.
