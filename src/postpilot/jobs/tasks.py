@@ -896,6 +896,7 @@ def publish_reels(
                     if tiktok_settings is not None
                     and network_of(channel.name) == "tiktok"
                     else None,
+                    ua_account=channel.name in projects.ua_channels(),
                 )
                 for channel in (*reel_channels, *account_channels)
             ]

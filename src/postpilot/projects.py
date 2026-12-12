@@ -43,6 +43,9 @@ class Account:
     default_title: str | None = None
     category: int | None = None
     ai_label: str | None = None
+    # "ua": the channel publishes a reel's Ukrainian files (video_ua.mp4, post_ua.txt,
+    # cover_ua.png), as Facebook and Instagram do (ADR 028 amendment 2026-12-12).
+    lang: str | None = None
 
 
 # Volodymyr's own accounts keep today's names and values (ADR 026, ADR 027 decision 2).
@@ -75,6 +78,14 @@ class Projects:
 
     def account(self, name: str) -> Account | None:
         return self._accounts.get(name)
+
+    def ua_channels(self) -> frozenset[str]:
+        """Channels that publish a reel's Ukrainian files: Facebook, Instagram (ADR 028)
+        and every account with ``lang = "ua"``."""
+        return frozenset(
+            {"facebook", "instagram"}
+            | {account.name for account in self.accounts() if account.lang == "ua"}
+        )
 
     def accounts(self, network: str | None = None) -> tuple[Account, ...]:
         """Implicit and declared accounts, optionally of one network."""
@@ -164,7 +175,7 @@ def widenings(base: Projects, head: Projects) -> list[str]:
         if previous_account is None:
             changes.append(f"{prefix}: new account")
             continue
-        for field in ("network", "handle"):
+        for field in ("network", "handle", "lang"):
             old, new = getattr(previous_account, field), getattr(account, field)
             if (old or "").lower() != (new or "").lower():
                 changes.append(f"{prefix}.{field}: {old} -> {new}")
@@ -208,7 +219,7 @@ def _parse_account(key: str, fields: object) -> Account:
         raise error("network", f"expected one of {list(ACCOUNT_NETWORKS)}")
     if network != network_of(key):
         raise error("network", f"key must start with {network}-")
-    allowed = {"network", "handle", "ai_label"}
+    allowed = {"network", "handle", "ai_label", "lang"}
     if network == "youtube":
         allowed |= {"default_title", "category"}
     for field in sorted(fields.keys() - allowed):
@@ -238,7 +249,12 @@ def _parse_account(key: str, fields: object) -> Account:
     category = fields.get("category")
     if category is not None and (type(category) is not int or not 1 <= category <= 44):
         raise error("category", "expected a YouTube category id from 1 to 44")
-    return Account(key, network, handle, default_title, category, text("ai_label", 100))
+    lang = fields.get("lang")
+    if lang is not None and lang != "ua":
+        raise error("lang", 'expected "ua" or no lang')
+    return Account(
+        key, network, handle, default_title, category, text("ai_label", 100), lang
+    )
 
 
 def _parse_project(

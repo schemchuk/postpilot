@@ -366,8 +366,11 @@ class FactoryReelsChannel:
         caption_limit: int | None = None,
         use_release_video: bool = False,
         tiktok_choice: Callable[[UUID, datetime], TikTokChoice | None] | None = None,
+        ua_account: bool = False,
     ) -> None:
         self.name = channel.name
+        # An account with lang "ua" publishes the Ukrainian files (ADR 028 amendment).
+        self._ua_account = ua_account
         self.token_provider = channel.token_provider
         self._channel = channel
         self._read_token = read_token
@@ -378,12 +381,18 @@ class FactoryReelsChannel:
 
     def _ua(self, reel: ProjectItem) -> bool:
         # Items taken in before ADR 028 have no Ukrainian files and keep the German reel.
-        return self.name in _UA_CHANNELS and reel.post_ua is not None
+        return (
+            self.name in _UA_CHANNELS or self._ua_account
+        ) and reel.post_ua is not None
 
     def _caption(self, reel: ProjectItem) -> str:
-        if self._ua(reel):
+        if self._ua(reel) and self.name in _UA_CHANNELS:
             assert reel.post_ua is not None
             text = reel.post_ua + (AI_VIDEO_CAPTION_SUFFIX_UA if reel.ai else "")
+        elif self._ua(reel):
+            # YouTube and TikTok swap the default label for the account's own one.
+            assert reel.post_ua is not None
+            text = reel.post_ua + (f"\n\n{AI_VIDEO_CAPTION_LABEL}" if reel.ai else "")
         else:
             text = reel.post_de + (f"\n\n{AI_VIDEO_CAPTION_LABEL}" if reel.ai else "")
         if self._caption_limit is not None and len(text) > self._caption_limit:
@@ -439,7 +448,8 @@ class FactoryReelsChannel:
                 reel.ai,
                 cover=partial(self._assets.cover, item.id, ua=ua),
                 cover_url=cover_url,
-                title=reel.title_de,
+                # title_de.txt is German: a Ukrainian account takes its title from post_ua.
+                title=None if ua and self._ua_account else reel.title_de,
                 tiktok=self._tiktok_choice(item.id, reel.release_at)
                 if self._tiktok_choice
                 else None,

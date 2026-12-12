@@ -95,11 +95,13 @@ reels, they come from the factory project configuration.
 ### Ukrainian reels on Instagram and Facebook
 
 Instagram and Facebook publish `video_ua.mp4`, `post_ua.txt` and `cover_ua.png`
-(or `cover.png`). Every other channel publishes the German files. Attach
+(or `cover.png`), and so does every account with `lang = "ua"` (today
+`youtube-plitkivtsi` and `tiktok-plitkivtsi`, ADR 028 amendment 2026-12-12; under
+their captions the account's own AI label). Every other channel publishes the German files. Attach
 `video_ua.mp4` and `post_ua.txt` together; one without the other rejects intake.
-Without them, Instagram and Facebook are dropped from that reel and the
-Telegram intake notice says why; the other channels go ahead. If only Instagram
-and Facebook were left, intake rejects the release. `post_ua.txt` is posted as
+Without them, Instagram, Facebook and the `lang = "ua"` accounts are dropped from that reel and the
+Telegram intake notice says why; the other channels go ahead. If only those
+channels were left, intake rejects the release. `post_ua.txt` is posted as
 written, like `post_de.txt`.
 
 For YouTube, a title override reported as over 16,000 bytes, invalid UTF-8,

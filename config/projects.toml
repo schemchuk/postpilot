@@ -1,7 +1,8 @@
 [projects.beekeeper]
 repo = "schemchuk/beekeeper-ai-integrator"
 kinds = ["reel", "edit", "reply"]
-channels = ["linkedin-de", "threads", "instagram", "facebook", "youtube", "tiktok"]
+# The Ukrainian reel also goes to the «Плітківці» YouTube and TikTok (Volodymyr, 2026-12-12).
+channels = ["linkedin-de", "threads", "instagram", "facebook", "youtube", "tiktok", "youtube-plitkivtsi", "tiktok-plitkivtsi"]
 approval = "auto"
 max_per_day = 2
 enabled = true
@@ -19,6 +20,7 @@ enabled = true
 [accounts.youtube-plitkivtsi]
 network = "youtube"
 handle = "@plitkivtsi"
+lang = "ua"  # publishes a reel's Ukrainian files (ADR 028 amendment 2026-12-12)
 default_title = "Плітківці · {date}"
 category = 23  # Comedy: a cartoon sitcom
 ai_label = "Відео створено ШІ / AI-generated video"
@@ -26,4 +28,5 @@ ai_label = "Відео створено ШІ / AI-generated video"
 [accounts.tiktok-plitkivtsi]
 network = "tiktok"
 handle = "@plitkivtsi"
+lang = "ua"
 ai_label = "Відео створено ШІ / AI-generated video"
