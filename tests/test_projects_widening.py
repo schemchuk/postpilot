@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from postpilot.projects import Project, Projects, widenings
+from postpilot.projects import Account, Project, Projects, widenings
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/check_projects_widening.py"
@@ -148,3 +148,9 @@ def test_script_real_config_unchanged():
     config = ROOT / "config/projects.toml"
     result = run_check(config, config)
     assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+
+
+def test_account_lang_change_is_a_widening():
+    base = Projects(accounts=(Account("youtube-x", "youtube", "@x"),))
+    head = Projects(accounts=(Account("youtube-x", "youtube", "@x", lang="ua"),))
+    assert widenings(base, head) == ["accounts.youtube-x.lang: None -> ua"]

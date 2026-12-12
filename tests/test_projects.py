@@ -56,7 +56,16 @@ def test_checkout_projects_from_another_directory(tmp_path, monkeypatch):
             FACTORY_PROJECT,
             "schemchuk/beekeeper-ai-integrator",
             ("reel", "edit", "reply"),
-            ("linkedin-de", "threads", "instagram", "facebook", "youtube", "tiktok"),
+            (
+                "linkedin-de",
+                "threads",
+                "instagram",
+                "facebook",
+                "youtube",
+                "tiktok",
+                "youtube-plitkivtsi",
+                "tiktok-plitkivtsi",
+            ),
             "auto",
             2,
             True,
@@ -267,3 +276,24 @@ def test_project_daily_limit_and_channel_subset(used, state, blocked):
     else:
         published_today.assert_called_once_with(project.key, NOW)
     assert not youtube.mock_calls
+
+
+def test_account_lang_ua_marks_its_channel_ukrainian(tmp_path):
+    path = tmp_path / "projects.toml"
+    path.write_text(
+        '[accounts.youtube-x]\nnetwork = "youtube"\nhandle = "@x"\nlang = "ua"\n'
+        '[accounts.tiktok-x]\nnetwork = "tiktok"\nhandle = "@x"\n',
+        encoding="utf-8",
+    )
+    projects = Projects.load(path)
+    assert projects.ua_channels() == {"facebook", "instagram", "youtube-x"}
+
+
+def test_account_lang_other_than_ua_is_refused(tmp_path):
+    path = tmp_path / "projects.toml"
+    path.write_text(
+        '[accounts.youtube-x]\nnetwork = "youtube"\nhandle = "@x"\nlang = "de"\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(ProjectsConfigError, match="lang"):
+        Projects.load(path)

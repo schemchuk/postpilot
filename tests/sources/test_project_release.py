@@ -663,7 +663,9 @@ def test_scan_sends_notice_or_preview(
 
     actual = source.read_manifest
     monkeypatch.setattr(
-        source, "read_manifest", lambda *args: actual(*args, probe=lambda _: 9)
+        source,
+        "read_manifest",
+        lambda *args, **kw: actual(*args, **kw, probe=lambda _: 9),
     )
     store = Mock()
     store.conn.transaction.side_effect = nullcontext
@@ -789,7 +791,7 @@ def test_scan_retries_failed_download_with_same_fingerprint(
 
     actual = source.read_manifest
     monkeypatch.setattr(
-        source, "read_manifest", lambda *args: actual(*args, probe=probe)
+        source, "read_manifest", lambda *args, **kw: actual(*args, **kw, probe=probe)
     )
     store = Mock()
     store.conn.transaction.side_effect = transaction
@@ -1184,7 +1186,9 @@ def test_auto_notice_shows_ua_caption_with_ua_label(monkeypatch, ua):
 
     actual = source.read_manifest
     monkeypatch.setattr(
-        source, "read_manifest", lambda *args: actual(*args, probe=lambda _: 9)
+        source,
+        "read_manifest",
+        lambda *args, **kw: actual(*args, **kw, probe=lambda _: 9),
     )
     store = Mock()
     store.conn.transaction.side_effect = nullcontext
@@ -1204,3 +1208,53 @@ def test_auto_notice_shows_ua_caption_with_ua_label(monkeypatch, ua):
         assert saved.channels == ("linkedin-de", "threads")
         assert "Channels: linkedin-de, threads" in message
         assert "Facebook, Instagram skipped" in message
+
+
+UA_YOUTUBE = Account("youtube-plitkivtsi", "youtube", "@plitkivtsi", lang="ua")
+UA_TIKTOK = Account("tiktok-plitkivtsi", "tiktok", "@plitkivtsi", lang="ua")
+UA_PROJECTS_CHANNELS = ("linkedin-de", "youtube-plitkivtsi", "tiktok-plitkivtsi")
+
+
+def load_ua(files, project):
+    with httpx.Client(transport=httpx.MockTransport(download(files))) as client:
+        return read_manifest(
+            ProjectRelease(client, project.repo, TAG, assets=metadata(files)),
+            project,
+            NOW,
+            "fingerprint",
+            lambda _: 12,
+            projects=Projects((project,), (UA_YOUTUBE, UA_TIKTOK)),
+        )
+
+
+def test_ua_accounts_take_the_ua_pair_like_meta():
+    project = replace(PROJECT, channels=UA_PROJECTS_CHANNELS)
+    reel, _ = load_ua(release_files() | UA_FILES, project)
+    assert reel.channels is None
+    assert reel.post_ua == "Точний текст."
+    notice = _notice(
+        project, reel, "new", Projects((project,), (UA_YOUTUBE, UA_TIKTOK))
+    )
+    assert "Ukrainian video and caption." in notice
+
+
+def test_without_ua_the_ua_accounts_are_dropped_too():
+    project = replace(PROJECT, channels=UA_PROJECTS_CHANNELS)
+    reel, _ = load_ua(release_files(), project)
+    assert reel.channels == ("linkedin-de",)
+    assert reel.meta_skipped
+
+
+def test_without_ua_and_only_ua_accounts_rejects():
+    project = replace(PROJECT, channels=("youtube-plitkivtsi", "tiktok-plitkivtsi"))
+    with pytest.raises(Rejected, match="need video_ua.mp4 and post_ua.txt"):
+        load_ua(release_files(), project)
+
+
+def test_ua_youtube_account_title_line_comes_from_post_ua():
+    project = replace(PROJECT, channels=UA_PROJECTS_CHANNELS)
+    reel, _ = load_ua(release_files() | UA_FILES, project)
+    notice = _notice(
+        project, reel, "new", Projects((project,), (UA_YOUTUBE, UA_TIKTOK))
+    )
+    assert "title: Точний текст." in notice

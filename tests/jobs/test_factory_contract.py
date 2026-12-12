@@ -984,7 +984,9 @@ def ua_reel(*, ai=True, post_ua=UA_TEXT, files=UA_FILES, stored=None):
     )
 
 
-def published_reel(name, reel, files, monkeypatch, *, use_release_video=False):
+def published_reel(
+    name, reel, files, monkeypatch, *, use_release_video=False, ua_account=False
+):
     monkeypatch.setattr(
         "postpilot.channels.factory._fit_video", lambda data, **_: data + b"-fit"
     )
@@ -1017,6 +1019,7 @@ def published_reel(name, reel, files, monkeypatch, *, use_release_video=False):
             fetcher,
             caption_limit=2200 if name == "instagram-reels" else None,
             use_release_video=use_release_video,
+            ua_account=ua_account,
         )
         channel.validate(item(ItemState.PUBLISHING), [])
         assert (
@@ -1087,3 +1090,34 @@ def test_instagram_ukrainian_caption_limit_counts_the_label(monkeypatch):
     text = "a" * (2201 - len(AI_VIDEO_CAPTION_SUFFIX_UA))
     with pytest.raises(ChannelError, match="exceeds 2200"):
         published_reel("instagram-reels", ua_reel(post_ua=text), UA_FILES, monkeypatch)
+
+
+@pytest.mark.parametrize("name", ["youtube-plitkivtsi", "tiktok-plitkivtsi"])
+@pytest.mark.parametrize("ai", [False, True])
+def test_ua_accounts_publish_the_ukrainian_files(name, ai, monkeypatch):
+    # ADR 028 amendment: an account with lang "ua" takes the Ukrainian files; the default
+    # German label line stays, for the account to swap with its own (ADR 027).
+    seen, requests = published_reel(
+        name,
+        ua_reel(ai=ai),
+        UA_FILES,
+        monkeypatch,
+        use_release_video=True,
+        ua_account=True,
+    )
+    assert seen["video"] == UA_VIDEO
+    assert seen["caption"] == UA_TEXT + (f"\n\n{AI_VIDEO_CAPTION_LABEL}" if ai else "")
+    assert seen["cover"] == UA_COVER
+    assert "video_ua.mp4" in requests
+
+
+def test_ua_account_keeps_german_for_an_item_without_ukrainian(monkeypatch):
+    seen, _ = published_reel(
+        "youtube-plitkivtsi",
+        ua_reel(post_ua=None),
+        UA_FILES,
+        monkeypatch,
+        use_release_video=True,
+        ua_account=True,
+    )
+    assert seen["video"] == VIDEO

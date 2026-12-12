@@ -39,3 +39,20 @@ Every other channel keeps the German reel. The factory's rule R1 (text as writte
 - Intake stores which video/caption/cover each channel uses; the hash check before publishing covers the UA files.
 - The T30 AI-label invariant test gains the UA label for FB/IG.
 - HeyGen is paused (round 5), so factory reels are the only video on FB/IG for now.
+
+## Amendment 2026-12-12: Ukrainian accounts (Volodymyr)
+
+His words: the Ukrainian version of the beekeeper cartoon goes out on every channel, the way the
+«Плітківці» cartoons do, on the «Плітківці» channels.
+
+1. An account (ADR 027) may carry `lang = "ua"`. Its channel publishes a reel's Ukrainian files as
+   `instagram` and `facebook` do: `video_ua.mp4`, `post_ua.txt` and `cover_ua.png` (or `cover.png`).
+   The caption ends with the default German label line, which the account swaps for its own
+   `ai_label` (ADR 027 decision 2), so the label under a Ukrainian caption is the account's own.
+2. `youtube-plitkivtsi` and `tiktok-plitkivtsi` carry `lang = "ua"`. Hivewood ships the same file
+   as `video.mp4` and `video_ua.mp4` and the same text in both captions, so nothing changes for it.
+3. `beekeeper` lists `youtube-plitkivtsi` and `tiktok-plitkivtsi`. Without the Ukrainian pair these
+   channels are skipped like `instagram` and `facebook` (decision 3), never given the German reel.
+4. A change of an account's `lang` is a policy widening: the projects guard asks for `projects-ok`.
+5. Not covered yet: an `edit` release (ADR 029) for a Ukrainian account's video still reads the
+   German title and caption files.

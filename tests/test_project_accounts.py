@@ -107,7 +107,15 @@ def test_repo_config_loads():
         "facebook",
         "youtube",
         "tiktok",
+        "youtube-plitkivtsi",
+        "tiktok-plitkivtsi",
     )
+    assert projects.ua_channels() == {
+        "facebook",
+        "instagram",
+        "youtube-plitkivtsi",
+        "tiktok-plitkivtsi",
+    }
 
 
 @pytest.mark.parametrize(

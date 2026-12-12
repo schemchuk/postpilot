@@ -98,6 +98,7 @@ def _read_reel(
     approval: str,
     channels: tuple[str, ...] | None,
     fingerprint: str,
+    ua_channels: frozenset[str] = frozenset(META_CHANNELS),
 ) -> tuple[ProjectItem, bytes]:
     video_name, cover_name = "video.mp4", "cover.png"
     names = [video_name, cover_name, "post_de.txt"]
@@ -118,11 +119,15 @@ def _read_reel(
     post_de = _text(download("post_de.txt"), "post_de.txt", LINKEDIN_TEXT_LIMIT)
     label = AI_VIDEO_CAPTION_SUFFIX if ai else ""
     targets = channels if channels is not None else project_channels
-    meta_skipped = not ua_names and any(name in targets for name in META_CHANNELS)
+    # Channels that publish the Ukrainian files go without them when the release has none.
+    meta_skipped = not ua_names and any(name in targets for name in ua_channels)
     if meta_skipped:
-        channels = tuple(name for name in targets if name not in META_CHANNELS)
+        channels = tuple(name for name in targets if name not in ua_channels)
         if not channels:
-            raise Rejected("facebook and instagram need video_ua.mp4 and post_ua.txt")
+            raise Rejected(
+                f"{', '.join(sorted(n for n in targets if n in ua_channels))} need "
+                "video_ua.mp4 and post_ua.txt"
+            )
         targets = channels
     # With the UA pair Instagram publishes post_ua.txt (ADR 028), checked below.
     short_caption_platforms = [
@@ -241,6 +246,7 @@ def read_manifest(
     now: datetime,
     fingerprint: str,
     probe: Callable[[bytes], float] = _probe_duration,
+    projects: Projects | None = None,
 ) -> tuple[ProjectItem, bytes | None]:
     data, prefix, item_id = parse_manifest(release, project)
     if prefix in {"edit", "reply"}:
@@ -310,6 +316,7 @@ def read_manifest(
         approval=project.approval,
         channels=channels,
         fingerprint=fingerprint,
+        ua_channels=(projects or Projects()).ua_channels(),
     )
 
 
@@ -419,17 +426,30 @@ def _notice(
             f"Threads skipped: post_de.txt is {len(fallback)} chars"
             f"{' with AI label' if video_label or image_label else ''} (max 500), no post_threads.txt"
         )
+    ua_channels = projects.ua_channels()
+
+    def ua_label(channel: str) -> str:
+        meta = {"facebook": "Facebook", "instagram": "Instagram"}
+        return meta.get(channel) or _channel_label(channel, projects)
+
     if item.meta_skipped:
+        skipped = [ua_label(c) for c in project.channels if c in ua_channels]
         lines.append(
-            "Facebook, Instagram skipped: no video_ua.mp4 + post_ua.txt in the release."
+            f"{', '.join(skipped)} skipped: no video_ua.mp4 + post_ua.txt in the release."
         )
-    elif item.post_ua is not None and any(n in channels for n in META_CHANNELS):
-        lines.append("Facebook, Instagram: Ukrainian video and caption.")
+    elif item.post_ua is not None and (
+        ua := [ua_label(c) for c in channels if c in ua_channels]
+    ):
+        lines.append(f"{', '.join(ua)}: Ukrainian video and caption.")
     # ADR 027 decision 6: every YouTube account gets its own title line, by network.
     youtube = [c for c in channels if network_of(c) == "youtube"]
     if item.kind == "reel" and youtube:
-        title = fitting_title(item.post_de, item.title_de)
         for channel in youtube:
+            title = (
+                fitting_title(item.post_ua, None)
+                if channel in ua_channels and item.post_ua is not None
+                else fitting_title(item.post_de, item.title_de)
+            )
             name = (
                 "YouTube"
                 if channel == "youtube"
@@ -499,7 +519,9 @@ def _intake(
     if store.seen(project.key, release.tag, fingerprint):
         return
     try:
-        item, photo = read_manifest(release, project, now, fingerprint)
+        item, photo = read_manifest(
+            release, project, now, fingerprint, projects=projects
+        )
         with store.conn.transaction():
             status, reason = store.save_item(projects, item)
             if status == "refused":
