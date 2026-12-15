@@ -520,6 +520,20 @@ ADRs: 025 (project releases), 022 (Retry / Skip stays for real failures), 013.
 Accept: tests: rate-limit 403 (either header) on the release or the asset -> held, the next read publishes;
 plain 403/404 -> failure "is unavailable (HTTP 403|404)".
 
+**T40** (asked by the producer, his "так" 2026-12-15) A project release may be a long YouTube video, not a Short. Owner Claude, reviewer Claude (self-review).
+Hivewood's Sunday episode (its T67-T68, spec F19) tells the week's whole story in 4-6 minutes, vertical
+1080x1920. Today every release is checked against `REELS_MAX_DURATION` (90 s) and YouTube links it as
+`/shorts/`, so it would be refused. A release declares `format: long` (default `short`, so every
+project's release stays as it is); a long one goes to YouTube only (Facebook, Instagram and TikTok skip it
+with a plain reason), up to 15 minutes, no `#Shorts`, its link `youtube.com/watch?v=`, chapters kept in the
+description as the project wrote them, the AI label as for reels. Over 3 minutes YouTube never treats it
+as a Short, so length alone settles it; between 90 s and 3 minutes `format: long` is refused (it would land
+in Shorts).
+ADRs: 025 (project releases), 013.
+Accept: tests: a `format: long` release of 5 minutes publishes to YouTube only with a watch link; a
+default release over 90 s is still refused; a long one of 2 minutes is refused with the reason; the other
+channels name why they skip it. Live: Hivewood's first Sunday episode published.
+
 ## Order
-T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39.
+T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39 -> T40 (asked by the producer).
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.
