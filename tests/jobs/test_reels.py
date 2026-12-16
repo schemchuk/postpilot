@@ -585,7 +585,7 @@ def test_tiktok_workflow_reports_caption_from_own_and_factory_adapters(
     )
     assets = Mock()
     assets.reel.return_value = SimpleNamespace(
-        post_de=text, duration=10, ai=ai, title_de=None
+        post_de=text, duration=10, ai=ai, title_de=None, long=False
     )
     monkeypatch.setattr(tasks, "FactoryAssets", Mock(return_value=assets))
     monkeypatch.setattr(

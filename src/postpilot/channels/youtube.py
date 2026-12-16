@@ -10,7 +10,11 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from postpilot.channels.base import ChannelError, ChannelHeld, UncertainPublication
-from postpilot.core.limits import REELS_MAX_DURATION, first_sentence
+from postpilot.core.limits import (
+    LONG_MAX_DURATION,
+    REELS_MAX_DURATION,
+    first_sentence,
+)
 from postpilot.projects import IMPLICIT_ACCOUNTS, Account
 from postpilot.trace import describe_error
 from postpilot.video.label import (
@@ -112,9 +116,14 @@ class YouTubeChannel:
         self._clock = clock
         self._sleep = sleep
         self._attempted = False
+        # T40: videos published from a long release this run link as watch pages.
+        self._long_videos: set[str] = set()
 
     def permalink(self, remote_id: str) -> str:
-        return f"https://www.youtube.com/shorts/{quote(remote_id, safe='')}"
+        video = quote(remote_id, safe="")
+        if remote_id in self._long_videos:
+            return f"https://www.youtube.com/watch?v={video}"
+        return f"https://www.youtube.com/shorts/{video}"
 
     def publish_with_ref(
         self,
@@ -125,12 +134,24 @@ class YouTubeChannel:
         *,
         claimed_at: datetime,
     ) -> str | None:
+        video_id = self._publish(reel, token, ref, save_ref)
+        if video_id is not None and reel.long:
+            self._long_videos.add(video_id)
+        return video_id
+
+    def _publish(
+        self,
+        reel: ReelVideo,
+        token: str,
+        ref: str | None,
+        save_ref: Callable[[str], None],
+    ) -> str | None:
         if ref is not None and _VIDEO_ID.fullmatch(ref):
             return ref
         if self._attempted or self._quota.exceeded:
             raise ChannelHeld
         self._attempted = True
-        reel.validate("YouTube", REELS_MAX_DURATION)
+        reel.validate("YouTube", LONG_MAX_DURATION if reel.long else REELS_MAX_DURATION)
         description = self._labelled(reel).translate(_ANGLES)
         if len(description.encode("utf-8")) > 5000:
             raise ChannelError("YouTube description exceeds 5000 UTF-8 bytes")

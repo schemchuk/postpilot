@@ -22,9 +22,15 @@ from postpilot.channels.linkedin_video import LinkedInVideoChannel
 from postpilot.channels.own_video_reels import _fit_video
 from postpilot.channels.threads import ThreadsChannel
 from postpilot.core.models import Item, Variant
+from postpilot.core.networks import network_of
 from postpilot.core.tiktok import TikTokChoice
 from postpilot.projects import Projects
-from postpilot.sources.release_assets import DownloadFailed, ProjectRelease, Rejected
+from postpilot.sources.release_assets import (
+    DownloadFailed,
+    ProjectRelease,
+    Rejected,
+    asset_limit,
+)
 from postpilot.store.project_items import Asset, ProjectItem, ProjectItemStore
 from postpilot.video.label import AI_VIDEO_CAPTION_LABEL, AI_VIDEO_CAPTION_SUFFIX_UA
 from postpilot.video.publisher import VideoChannel
@@ -114,7 +120,7 @@ class FactoryAssets:
         if name in self._errors:
             raise ChannelError(self._errors[name])
         try:
-            release.asset_url(name)
+            release.asset_url(name, asset_limit(name, reel.long))
         except Rejected as error:
             raise ChannelError(f"Factory {error}") from None
 
@@ -123,7 +129,8 @@ class FactoryAssets:
         release = self._release_for(item_id, reel)
         if name not in self._downloads and name not in self._errors:
             try:
-                data = release.download(name, release.asset_url(name))
+                limit = asset_limit(name, reel.long)
+                data = release.download(name, release.asset_url(name, limit), limit)
                 if reel.assets.get(name) != {
                     "size": len(data),
                     "sha256": sha256(data).hexdigest(),
@@ -403,8 +410,15 @@ class FactoryReelsChannel:
             )
         return text
 
+    def _long_check(self, reel: ProjectItem) -> None:
+        # T40: intake keeps a long video's channels to YouTube; this guards a stray one.
+        if reel.long and network_of(self.name) != "youtube":
+            raise ChannelError("A long video goes to YouTube only")
+
     def validate(self, item: Item, variants: list[Variant]) -> None:
-        self._caption(self._assets.reel(item.id))
+        reel = self._assets.reel(item.id)
+        self._long_check(reel)
+        self._caption(reel)
 
     def publish_with_ref(
         self,
@@ -419,6 +433,7 @@ class FactoryReelsChannel:
         if not token:
             raise ChannelHeld
         reel = self._assets.reel(item.id)
+        self._long_check(reel)
         caption = self._caption(reel)
         ua = self._ua(reel)
         if reel.duration is None:
@@ -456,6 +471,7 @@ class FactoryReelsChannel:
                 if self._tiktok_choice
                 else None,
                 inbox_fallback=item.source == "project",
+                long=reel.long,
             ),
             token,
             ref,

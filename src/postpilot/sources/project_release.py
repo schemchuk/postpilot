@@ -14,8 +14,10 @@ from postpilot.channels.paused import is_paused
 from postpilot.channels.youtube import fitting_title
 from postpilot.core.limits import (
     LINKEDIN_TEXT_LIMIT,
+    LONG_MAX_DURATION,
     REELS_MAX_DURATION,
     REELS_MIN_DURATION,
+    SHORTS_MAX_DURATION,
 )
 from postpilot.core.networks import network_of
 from postpilot.notify.handles import account_label
@@ -34,6 +36,7 @@ from postpilot.sources.release_assets import (
     _release_time,
     _text,
     _threads_text,
+    asset_limit,
 )
 from postpilot.store.project_edits import ProjectEditStore
 from postpilot.store.project_items import (
@@ -63,6 +66,21 @@ META_CHANNELS = ("facebook", "instagram")
 _UA_PAIR = ("video_ua.mp4", "post_ua.txt")
 _UA_COVER = "cover_ua.png"
 _PNG = b"\x89PNG\r\n\x1a\n"
+_FORMATS = ("short", "long")  # T40: a long release is a YouTube video, not a Short
+
+
+def _check_duration(name: str, duration: float, long: bool) -> None:
+    if long:
+        if not SHORTS_MAX_DURATION < duration <= LONG_MAX_DURATION:
+            raise Rejected(
+                f"{name} with format long must be over {SHORTS_MAX_DURATION} and at most "
+                f"{LONG_MAX_DURATION} seconds (up to {SHORTS_MAX_DURATION} s YouTube "
+                "makes a vertical video a Short)"
+            )
+    elif not REELS_MIN_DURATION <= duration <= REELS_MAX_DURATION:
+        raise Rejected(
+            f"{name} must be {REELS_MIN_DURATION}-{REELS_MAX_DURATION} seconds"
+        )
 
 
 def _channels(value: object, project: Project, kind: str) -> tuple[str, ...]:
@@ -99,6 +117,7 @@ def _read_reel(
     channels: tuple[str, ...] | None,
     fingerprint: str,
     ua_channels: frozenset[str] = frozenset(META_CHANNELS),
+    long: bool = False,
 ) -> tuple[ProjectItem, bytes]:
     video_name, cover_name = "video.mp4", "cover.png"
     names = [video_name, cover_name, "post_de.txt"]
@@ -108,17 +127,27 @@ def _read_reel(
     if ua_names and not all(name in ua_names for name in _UA_PAIR):
         raise Rejected("provide both video_ua.mp4 and post_ua.txt, or neither")
     names += ua_names
-    urls = {name: release.asset_url(name) for name in names}
+    urls = {name: release.asset_url(name, asset_limit(name, long)) for name in names}
     assets: dict[str, Asset] = {}
 
     def download(name: str) -> bytes:
-        data = release.download(name, urls[name])
+        data = release.download(name, urls[name], asset_limit(name, long))
         assets[name] = _asset_hash(data)
         return data
 
     post_de = _text(download("post_de.txt"), "post_de.txt", LINKEDIN_TEXT_LIMIT)
     label = AI_VIDEO_CAPTION_SUFFIX if ai else ""
     targets = channels if channels is not None else project_channels
+    # T40: a long video goes to YouTube only; the notice names the channels it skips.
+    long_skipped: tuple[str, ...] = ()
+    if long:
+        long_skipped = tuple(n for n in targets if network_of(n) != "youtube")
+        if long_skipped:
+            channels = targets = tuple(n for n in targets if n not in long_skipped)
+            if not channels:
+                raise Rejected(
+                    "format long goes to YouTube only, and no YouTube channel is selected"
+                )
     # Channels that publish the Ukrainian files go without them when the release has none.
     meta_skipped = not ua_names and any(name in targets for name in ua_channels)
     if meta_skipped:
@@ -152,10 +181,7 @@ def _read_reel(
         duration = probe(video)
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
         raise Rejected(f"could not probe {video_name} duration") from None
-    if not REELS_MIN_DURATION <= duration <= REELS_MAX_DURATION:
-        raise Rejected(
-            f"{video_name} must be {REELS_MIN_DURATION}-{REELS_MAX_DURATION} seconds"
-        )
+    _check_duration(video_name, duration, long)
     post_ua = None
     if ua_names:
         post_ua = _text(download("post_ua.txt"), "post_ua.txt", 2200)
@@ -169,10 +195,7 @@ def _read_reel(
             ua_duration = probe(download("video_ua.mp4"))
         except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
             raise Rejected("could not probe video_ua.mp4 duration") from None
-        if not REELS_MIN_DURATION <= ua_duration <= REELS_MAX_DURATION:
-            raise Rejected(
-                f"video_ua.mp4 must be {REELS_MIN_DURATION}-{REELS_MAX_DURATION} seconds"
-            )
+        _check_duration("video_ua.mp4", ua_duration, long)
     title = None
     if (title_asset := release.metadata.get("title_de.txt")) is not None:
         size = title_asset.get("size")
@@ -200,6 +223,8 @@ def _read_reel(
         fingerprint=fingerprint,
         post_ua=post_ua,
         meta_skipped=meta_skipped,
+        long=long,
+        long_skipped=long_skipped,
     ), cover
 
 
@@ -217,7 +242,7 @@ def parse_manifest(
     prefix, _, suffix = release.tag.partition("/")
     if prefix not in {"edit", "reply"}:  # their own keys: read_edit, read_reply
         missing = _REQUIRED - data.keys()
-        unknown = data.keys() - _REQUIRED - {"channels"}
+        unknown = data.keys() - _REQUIRED - {"channels", "format"}
         if missing or unknown:
             raise Rejected(
                 f"manifest.json keys are invalid (missing: {sorted(missing)}, unknown: {sorted(unknown)})"
@@ -255,6 +280,11 @@ def read_manifest(
     if not isinstance(ai, bool):
         raise Rejected("ai must be a boolean")
     release_at = _release_time(data["release_at"], now)
+    format_ = data.get("format", "short")
+    if format_ not in _FORMATS:
+        raise Rejected('format must be "short" or "long"')
+    if format_ == "long" and prefix != "reel":
+        raise Rejected("format long is only for reels")
     channels = (
         _channels(data["channels"], project, prefix) if "channels" in data else None
     )
@@ -317,6 +347,7 @@ def read_manifest(
         channels=channels,
         fingerprint=fingerprint,
         ua_channels=(projects or Projects()).ua_channels(),
+        long=format_ == "long",
     )
 
 
@@ -412,8 +443,18 @@ def _notice(
     ]
     if item.image_name:
         lines.append("Image: yes")
+    if item.long:
+        lines.append("Format: long, a YouTube video (not a Short).")
+    if item.long_skipped:
+        lines.append(
+            f"{', '.join(_channel_label(c, projects) for c in item.long_skipped)} "
+            "skipped: format long goes to YouTube only."
+        )
     if "threads" not in channels:
-        lines.append(f"Threads skipped: channel outside this {item.kind}'s targets.")
+        if "threads" not in item.long_skipped:  # else named in the line above
+            lines.append(
+                f"Threads skipped: channel outside this {item.kind}'s targets."
+            )
     elif item.post_threads is None:
         video_label = item.kind == "reel" and item.ai
         image_label = item.image_caption_suffix
@@ -433,7 +474,11 @@ def _notice(
         return meta.get(channel) or _channel_label(channel, projects)
 
     if item.meta_skipped:
-        skipped = [ua_label(c) for c in project.channels if c in ua_channels]
+        skipped = [
+            ua_label(c)
+            for c in project.channels
+            if c in ua_channels and c not in item.long_skipped
+        ]
         lines.append(
             f"{', '.join(skipped)} skipped: no video_ua.mp4 + post_ua.txt in the release."
         )
