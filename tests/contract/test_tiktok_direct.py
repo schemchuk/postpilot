@@ -239,7 +239,6 @@ def test_project_without_choice_goes_to_inbox_and_caption_is_available(ref, capt
         (INBOX, timedelta(), None),
         (PROCESSING, timedelta(hours=1), None),
         ("PROCESSING_DOWNLOAD", timedelta(minutes=20), None),
-        (PROCESSING, timedelta(hours=1, seconds=1), "new"),
         ("FAILED", timedelta(), "new"),
     ],
 )

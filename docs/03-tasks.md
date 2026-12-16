@@ -534,6 +534,17 @@ Accept: tests: a `format: long` release of 5 minutes publishes to YouTube only w
 default release over 90 s is still refused; a long one of 2 minutes is refused with the reason; the other
 channels name why they skip it. Live: Hivewood's first Sunday episode published.
 
+**T40** (Volodymyr 2026-12-16) A TikTok upload stuck in processing fails with Retry instead of uploading again every hour. Owner Claude, reviewer Claude (self-review).
+hivewood `reel/017-20261215` went to the @plitkivtsi inbox at 18:03 UTC; TikTok kept it in
+`PROCESSING_UPLOAD`, no draft appeared, and every hourly publish-projects run took the upload as expired
+(> 1 h) and uploaded the reel again, about 20 times in a day, each one stuck the same way. Now an upload
+still processing after 1 h saves the ref `tiktok-upload-stuck` and fails the channel
+(`ConfirmedPublicationFailure`: nothing was published), so Telegram shows Retry / Skip; a Retry sees the
+stuck ref and uploads afresh once.
+ADRs: 026 (TikTok upload and recovery), 022 (Retry / Skip), 013 (no double publication).
+Accept: tests: processing (upload or download) past 1 h -> failure, ref `tiktok-upload-stuck`, no new
+upload; a Retry with that ref uploads afresh; processing within 1 h stays pending; FAILED still uploads again.
+
 ## Order
 T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39 -> T40 (asked by the producer).
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.

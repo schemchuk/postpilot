@@ -6,7 +6,12 @@ from unittest.mock import Mock, call
 import httpx
 import pytest
 
-from postpilot.channels.base import ChannelError, ChannelHeld, UncertainPublication
+from postpilot.channels.base import (
+    ChannelError,
+    ChannelHeld,
+    ConfirmedPublicationFailure,
+    UncertainPublication,
+)
 from postpilot.channels.tiktok import TikTokChannel
 from postpilot.video.reel import ReelVideo
 
@@ -86,7 +91,6 @@ def test_upload_saves_ref_before_chunks_and_polls(
         (INBOX, timedelta(hours=2), "old"),
         (COMPLETE, timedelta(), "old"),
         (PROCESSING, timedelta(hours=1), None),
-        (PROCESSING, timedelta(hours=1, seconds=1), "new"),
         ("FAILED", timedelta(), "new"),
     ],
 )
@@ -223,3 +227,58 @@ def test_duration_validated_before_initializing_upload():
         TikTokChannel(client).publish_with_ref(
             ReelVideo(b"video", "", 0, False), "access", None, Mock(), claimed_at=NOW
         )
+
+
+@pytest.mark.parametrize("status", [PROCESSING, "PROCESSING_DOWNLOAD"])
+def test_an_upload_stuck_past_an_hour_fails_instead_of_uploading_again(status):
+    """T40: 2026-12-15 reel/017 stayed PROCESSING_UPLOAD; it was re-uploaded hourly."""
+    paths = []
+    load_video = Mock(return_value=b"video")
+    save_ref = Mock()
+
+    def route(request):
+        paths.append(request.url.path)
+        return response(status=status)
+
+    with httpx.Client(transport=httpx.MockTransport(route)) as client:
+        channel = TikTokChannel(client, clock=lambda: NOW)
+        with pytest.raises(ConfirmedPublicationFailure, match="within 1 h"):
+            channel.publish_with_ref(
+                ReelVideo(load_video, "Caption", 10, False),
+                "access",
+                "old",
+                save_ref,
+                claimed_at=NOW - timedelta(hours=1, seconds=1),
+            )
+    assert len(paths) == 1 and paths[0].endswith("/status/fetch/")
+    load_video.assert_not_called()
+    save_ref.assert_called_once_with("tiktok-upload-stuck")
+
+
+def test_a_retry_after_a_stuck_upload_uploads_afresh():
+    paths = []
+    save_ref = Mock()
+
+    def route(request):
+        paths.append(request.url.path.rstrip("/").rsplit("/", 1)[-1])
+        if request.url.path.endswith("/init/"):
+            return response(publish_id="new", upload_url=UPLOAD_URL)
+        if request.method == "PUT":
+            return httpx.Response(201)
+        assert json.loads(request.content) == {"publish_id": "new"}
+        return response(status=INBOX)
+
+    with httpx.Client(transport=httpx.MockTransport(route)) as client:
+        channel = TikTokChannel(client, clock=lambda: NOW)
+        assert (
+            channel.publish_with_ref(
+                ReelVideo(b"video", "Caption", 10, False),
+                "access",
+                "tiktok-upload-stuck",
+                save_ref,
+                claimed_at=NOW - timedelta(days=1),
+            )
+            == "new"
+        )
+    assert paths == ["init", "send", "fetch"]
+    save_ref.assert_called_once_with("new")
