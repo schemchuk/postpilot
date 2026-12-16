@@ -49,6 +49,7 @@ exactly the keys below. Duplicate keys and unknown keys are rejected.
 | `release_at` | Yes | ISO 8601 datetime string with uppercase `T` and an explicit UTC offset. Use `Z` or an offset like `+01:00`. The parser also accepts signed hour-only and compact offsets. |
 | `ai` | Yes | JSON boolean `true` or `false`. Set it to `true` for AI-generated media. |
 | `channels` | No | Non-empty array of distinct channel name strings. Each must be allowed by the project and supported for the kind. If omitted, all project channels supported for the kind are selected. |
+| `format` | No | Reel only. `"short"` (the default) or `"long"`: a YouTube video, not a Short. See "Long videos on YouTube" below. |
 
 Required fields have no defaults. At intake, `release_at` may be up to 6 hours
 in the past or 60 days ahead, inclusive. The window is measured against the
@@ -60,7 +61,7 @@ intake run's clock. Telegram shows the scheduled time in Berlin time.
 | `post` | `linkedin-de`, `threads` |
 
 Paused channels are unavailable. LinkedIn UA is paused. Instagram and Facebook
-publish Reels in Ukrainian (see below). YouTube publishes Shorts. TikTok sends a draft to the TikTok
+publish Reels in Ukrainian (see below). YouTube publishes Shorts, or a regular video for `"format": "long"`. TikTok sends a draft to the TikTok
 inbox for manual completion.
 
 ## Release assets
@@ -73,7 +74,7 @@ to both the reported asset size and downloaded bytes, unless noted.
 | `manifest.json` | Required | Required | 16,000 bytes. See schema above. |
 | `post_de.txt` | Required | Required | 12,000 bytes. Reel: 2,200 characters when targeting TikTok, otherwise 3,000 characters. Both limits include any AI video label. Post: 3,000 characters with any AI image label. |
 | `post_threads.txt` | Optional | Optional | 2,000 bytes and 500 characters, including any AI video or image label. |
-| `video.mp4` | Required | — | 100,000,000 bytes. Must have a video stream and an MP4 duration that ffprobe can read. Duration must be 3–90 seconds. |
+| `video.mp4` | Required | — | 100,000,000 bytes (500,000,000 with `"format": "long"`). Must have a video stream and an MP4 duration that ffprobe can read. Duration must be 3–90 seconds; with `"format": "long"` over 180 and at most 900. |
 | `cover.png` | Required | — | 10,000,000 bytes. Must start with the PNG signature. Used as the preview and as a thumbnail where supported. |
 | `video_ua.mp4` | Optional, with `post_ua.txt` | — | Ukrainian video for Instagram and Facebook. Limits as `video.mp4`. |
 | `post_ua.txt` | Optional, with `video_ua.mp4` | — | Ukrainian caption for Instagram and Facebook. 8,800 bytes and 2,200 characters, including any AI video label. |
@@ -91,6 +92,21 @@ An invalid `post_threads.txt` rejects intake even if Threads is outside the
 selected channels. For reels, the effective channels come from the manifest
 when specified and from the project allowlist otherwise. For v1 factory
 reels, they come from the factory project configuration.
+
+### Long videos on YouTube
+
+A reel with `"format": "long"` (T40) is a regular YouTube video, for example a
+weekly episode of a few minutes. It goes to the YouTube channels only: the
+other selected channels (Facebook, Instagram, TikTok, LinkedIn, Threads) are
+dropped from it and the Telegram intake notice names them with the reason. A
+long release with no YouTube channel left is rejected. `video.mp4` and
+`video_ua.mp4` must last over 180 and at most 900 seconds (15 minutes): up to
+3 minutes YouTube makes a vertical video a Short, so a long release of 3
+minutes or less is rejected. Each may be up to 500,000,000 bytes. YouTube adds
+no `#Shorts`, keeps the description as written (chapters such as `0:00 Intro`
+lines included) with the AI label as for reels, and the result line links
+`https://www.youtube.com/watch?v=...`. Without `format`, a reel over 90
+seconds is still rejected.
 
 ### Ukrainian reels on Instagram and Facebook
 
