@@ -3,6 +3,11 @@ import re
 LINKEDIN_TEXT_LIMIT = 3000
 REELS_MIN_DURATION = 3
 REELS_MAX_DURATION = 90
+# T40: a `format: long` release goes to YouTube only. Up to 3 minutes YouTube makes a
+# vertical video a Short, so a long one must be longer than that.
+SHORTS_MAX_DURATION = 180
+LONG_MAX_DURATION = 15 * 60
+LONG_VIDEO_BYTES = 500_000_000
 
 _SENTENCE_END = re.compile(r"""[.!?…]+["'”’»“‘)\]]*(?=\s|$)""")
 

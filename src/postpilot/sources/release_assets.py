@@ -10,7 +10,7 @@ from urllib.parse import quote
 
 import httpx
 
-from postpilot.core.limits import LINKEDIN_TEXT_LIMIT
+from postpilot.core.limits import LINKEDIN_TEXT_LIMIT, LONG_VIDEO_BYTES
 from postpilot.store.project_items import Asset
 from postpilot.video.label import label_video_thread
 
@@ -132,8 +132,16 @@ def _failed(message: str, error: httpx.HTTPError) -> DownloadFailed:
     return DownloadFailed(message, response.status_code, rate_limited=rate_limited)
 
 
-def _asset(client: httpx.Client, url: httpx.URL, repo: str, name: str) -> bytes:
-    limit = _LIMITS[name]
+def asset_limit(name: str, long: bool = False) -> int:
+    """The byte limit of a release asset; a long video's is larger (T40)."""
+    if long and name in {"video.mp4", "video_ua.mp4"}:
+        return LONG_VIDEO_BYTES
+    return _LIMITS[name]
+
+
+def _asset(
+    client: httpx.Client, url: httpx.URL, repo: str, name: str, limit: int
+) -> bytes:
     data = bytearray()
     try:
         for _ in range(6):
@@ -257,11 +265,11 @@ class ProjectRelease:
         except (ValueError, KeyError, TypeError):
             raise Rejected(f"could not read release {tag}") from None
 
-    def asset_url(self, name: str) -> httpx.URL:
+    def asset_url(self, name: str, limit: int | None = None) -> httpx.URL:
         if name not in self.metadata:
             raise Rejected(f"release {self.tag} is missing {name}")
         size = self.metadata[name].get("size")
-        limit = _LIMITS[name]
+        limit = _LIMITS[name] if limit is None else limit
         if type(size) is not int or size < 0:
             raise Rejected(f"{name} has an invalid release asset size")
         if size > limit:
@@ -275,5 +283,7 @@ class ProjectRelease:
             raise Rejected(f"{name} has a disallowed download URL")
         return url
 
-    def download(self, name: str, url: httpx.URL) -> bytes:
-        return _asset(self.client, url, self.repo, name)
+    def download(self, name: str, url: httpx.URL, limit: int | None = None) -> bytes:
+        return _asset(
+            self.client, url, self.repo, name, _LIMITS[name] if limit is None else limit
+        )

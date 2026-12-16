@@ -15,7 +15,7 @@ conn = test_store.conn
 
 def test_project_items_migration_round_trip(conn):
     # Step back to the schema before 0021.
-    migrate.down(conn, 10)  # 0030 through 0021
+    migrate.down(conn, 11)  # 0031 through 0021
     with conn.transaction():
         conn.execute(
             "INSERT INTO items (id, source, state) VALUES (%s, 'factory', 'APPROVED')",
@@ -64,7 +64,7 @@ def test_project_items_migration_round_trip(conn):
             "UPDATE project_items SET title_de = 'Changed' WHERE id = 'original'"
         )
 
-    migrate.down(conn, 10)  # 0030 through 0021
+    migrate.down(conn, 11)  # 0031 through 0021
     with conn.transaction():
         assert conn.execute(
             """
@@ -103,7 +103,7 @@ def test_down_refuses_unrepresentable_rows(conn, project, kind):
             (project, kind, f"{kind}/extra", item_id),
         )
     try:
-        migrate.down(conn, 9)  # 0030 through 0022
+        migrate.down(conn, 10)  # 0031 through 0022
         with pytest.raises(RaiseException, match="rows exist outside beekeeper reels"):
             migrate.down(conn)
         with conn.transaction():
@@ -143,3 +143,60 @@ def test_reel_ids_are_scoped_by_project_and_due_across_projects(conn):
         FACTORY_PROJECT: "Original",
         other.key: "Other",
     }
+
+
+def _insert_reel(conn, duration, long, kind="reel"):
+    item_id = uuid4()
+    with conn.transaction():
+        conn.execute(
+            "INSERT INTO items (id, source, state) VALUES (%s, 'project', 'APPROVED')",
+            (item_id,),
+        )
+        conn.execute(
+            """
+            INSERT INTO project_items
+                (project, kind, id, tag, item_id, approval, ai, release_at,
+                 post_de, threads_skipped, assets, duration, long_format)
+            VALUES ('beekeeper', %s, %s, %s, %s, 'auto', false, now(), 'Post', true,
+                '{}', %s, %s)
+            """,
+            (kind, item_id.hex, f"{kind}/{item_id.hex}", item_id, duration, long),
+        )
+    return item_id
+
+
+@pytest.mark.parametrize(
+    ("duration", "long", "kind", "allowed"),
+    [
+        (90, False, "reel", True),
+        (91, False, "reel", False),
+        (180.5, True, "reel", True),
+        (900, True, "reel", True),
+        (180, True, "reel", False),
+        (901, True, "reel", False),
+        (None, True, "post", False),
+    ],
+)
+def test_long_format_duration_check(conn, duration, long, kind, allowed):
+    # T40: the database keeps a long video to over 180 and up to 900 seconds, reels only.
+    if not allowed:
+        with pytest.raises(CheckViolation):
+            _insert_reel(conn, duration, long, kind)
+        return
+    item_id = _insert_reel(conn, duration, long, kind)
+    with conn.transaction():
+        conn.execute("DELETE FROM project_items WHERE item_id = %s", (item_id,))
+        conn.execute("DELETE FROM items WHERE id = %s", (item_id,))
+
+
+def test_down_refuses_a_stored_long_video(conn):
+    item_id = _insert_reel(conn, 300, True)
+    try:
+        with pytest.raises(CheckViolation):
+            migrate.down(conn)
+    finally:
+        with conn.transaction():
+            conn.execute("DELETE FROM project_items WHERE item_id = %s", (item_id,))
+            conn.execute("DELETE FROM items WHERE id = %s", (item_id,))
+    migrate.down(conn)
+    migrate.up(conn)

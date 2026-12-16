@@ -1258,3 +1258,138 @@ def test_ua_youtube_account_title_line_comes_from_post_ua():
         project, reel, "new", Projects((project,), (UA_YOUTUBE, UA_TIKTOK))
     )
     assert "title: Точний текст." in notice
+
+
+# T40: `format: long`, a YouTube video of over 3 and up to 15 minutes, YouTube only.
+LONG_CHANNELS = ("youtube-plitkivtsi", "tiktok-plitkivtsi", "instagram", "facebook")
+LONG_PROJECT = replace(PROJECT, channels=LONG_CHANNELS)
+LONG_PROJECTS = Projects((LONG_PROJECT,), (UA_YOUTUBE, UA_TIKTOK))
+LONG = MANIFEST | {"format": "long"}
+
+
+def load_long(files, duration=300, project=LONG_PROJECT, projects=LONG_PROJECTS):
+    with httpx.Client(transport=httpx.MockTransport(download(files))) as client:
+        return read_manifest(
+            ProjectRelease(client, project.repo, TAG, assets=metadata(files)),
+            project,
+            NOW,
+            "fingerprint",
+            lambda _: duration,
+            projects=projects,
+        )
+
+
+def test_long_release_of_five_minutes_goes_to_youtube_only():
+    reel, _ = load_long(release_files(LONG) | UA_FILES)
+    assert reel.long
+    assert reel.duration == 300
+    assert reel.channels == ("youtube-plitkivtsi",)
+    assert reel.long_skipped == ("tiktok-plitkivtsi", "instagram", "facebook")
+    notice = _notice(LONG_PROJECT, reel, "new", LONG_PROJECTS)
+    assert "Channels: youtube-plitkivtsi" in notice
+    assert "Format: long, a YouTube video (not a Short)." in notice
+    assert (
+        "tiktok-plitkivtsi (tiktok.com/@plitkivtsi), instagram, facebook skipped: "
+        "format long goes to YouTube only." in notice
+    )
+    assert "Facebook, Instagram skipped" not in notice
+
+
+@pytest.mark.parametrize("duration", [180.01, 900])
+def test_long_release_bounds(duration):
+    reel, _ = load_long(release_files(LONG) | UA_FILES, duration)
+    assert reel.duration == duration
+
+
+@pytest.mark.parametrize("duration", [120, 180, 60, 900.01, float("nan")])
+def test_long_release_of_three_minutes_or_less_or_over_fifteen_is_refused(duration):
+    with pytest.raises(
+        Rejected,
+        match=r"video.mp4 with format long must be over 180 and at most 900 seconds "
+        r"\(up to 180 s YouTube makes a vertical video a Short\)",
+    ):
+        load_long(release_files(LONG) | UA_FILES, duration)
+
+
+def test_long_ua_video_is_checked_too():
+    files = release_files(LONG) | UA_FILES
+    with (
+        httpx.Client(transport=httpx.MockTransport(download(files))) as client,
+        pytest.raises(Rejected, match="video_ua.mp4 with format long"),
+    ):
+        read_manifest(
+            ProjectRelease(client, PROJECT.repo, TAG, assets=metadata(files)),
+            LONG_PROJECT,
+            NOW,
+            "fingerprint",
+            lambda video: 300 if video == b"video" else 120,
+            projects=LONG_PROJECTS,
+        )
+
+
+def test_default_release_over_90_seconds_is_still_refused():
+    with pytest.raises(Rejected, match="video.mp4 must be 3-90 seconds"):
+        load_long(release_files() | UA_FILES, 300)
+    reel, _ = load_long(release_files(MANIFEST | {"format": "short"}) | UA_FILES, 12)
+    assert not reel.long and reel.long_skipped == ()
+
+
+def test_long_release_without_a_youtube_channel_is_refused():
+    manifest = LONG | {"channels": ["instagram", "facebook"]}
+    with pytest.raises(Rejected, match="YouTube only, and no YouTube channel"):
+        load_long(release_files(manifest) | UA_FILES)
+
+
+def test_long_release_on_a_german_youtube_channel_keeps_other_channels_out():
+    project = replace(PROJECT, channels=("linkedin-de", "threads", "youtube", "tiktok"))
+    reel, _ = load_long(
+        release_files(LONG), project=project, projects=Projects((project,))
+    )
+    assert reel.channels == ("youtube",)
+    notice = _notice(project, reel, "new", Projects((project,)))
+    assert "linkedin-de, threads, tiktok skipped: format long" in notice
+    assert "Threads skipped" not in notice
+
+
+@pytest.mark.parametrize(
+    ("value", "error"),
+    [("Long", "format must be"), (True, "format must be"), ("reel", "format must be")],
+)
+def test_format_value_is_checked(value, error):
+    with pytest.raises(Rejected, match=error):
+        load_long(release_files(MANIFEST | {"format": value}) | UA_FILES)
+
+
+def test_long_video_may_be_larger_than_a_reel():
+    files = release_files(LONG) | UA_FILES
+    assets = metadata(files)
+    for asset in assets:
+        if asset["name"] in {"video.mp4", "video_ua.mp4"}:
+            asset["size"] = 150_000_000
+    with httpx.Client(transport=httpx.MockTransport(download(files))) as client:
+        reel, _ = read_manifest(
+            ProjectRelease(client, PROJECT.repo, TAG, assets=assets),
+            LONG_PROJECT,
+            NOW,
+            "fingerprint",
+            lambda _: 300,
+            projects=LONG_PROJECTS,
+        )
+    assert reel.long
+    files = release_files() | UA_FILES
+    short = [
+        a | {"size": 150_000_000} if a["name"] == "video.mp4" else a
+        for a in metadata(files)
+    ]
+    with (
+        httpx.Client(transport=httpx.MockTransport(download(files))) as client,
+        pytest.raises(Rejected, match="video.mp4 exceeds 100000000 bytes"),
+    ):
+        read_manifest(
+            ProjectRelease(client, PROJECT.repo, TAG, assets=short),
+            LONG_PROJECT,
+            NOW,
+            "fingerprint",
+            lambda _: 12,
+            projects=LONG_PROJECTS,
+        )

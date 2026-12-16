@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from unittest.mock import Mock
@@ -17,11 +18,12 @@ from postpilot.channels.factory import (
     FactoryThreadsChannel,
 )
 from postpilot.channels.linkedin import LinkedInChannel
+from postpilot.channels.youtube import YouTubeChannel
 from postpilot.config import FacebookSettings
 from postpilot.core.models import Item
 from postpilot.core.publisher import Publisher
 from postpilot.core.states import IllegalTransition, ItemState
-from postpilot.projects import FACTORY_PROJECT, Project, Projects
+from postpilot.projects import FACTORY_PROJECT, Account, Project, Projects
 from postpilot.store.project_items import ProjectItem
 from postpilot.video.label import (
     AI_IMAGE_CAPTION_LABEL,
@@ -38,6 +40,7 @@ URL = f"https://github.com/{REPO}/releases/download/reel/002-test/video.mp4"
 
 
 COVER_URL = URL.replace("video.mp4", "cover.png")
+YT_SESSION = "https://www.googleapis.com/upload/youtube/v3/videos?upload_id=session"
 
 
 def item(state, source="project"):
@@ -1156,3 +1159,115 @@ def test_ua_account_keeps_german_for_an_item_without_ukrainian(monkeypatch):
         ua_account=True,
     )
     assert seen["video"] == VIDEO
+
+
+# T40: a `format: long` release is a YouTube video, published to YouTube only.
+CHAPTERS = "Тиждень у Плітківцях.\n\n0:00 Понеділок\n1:30 Середа\n4:10 Неділя\n"
+UA_YOUTUBE = Account(
+    "youtube-plitkivtsi",
+    "youtube",
+    "@plitkivtsi",
+    default_title="Плітківці · {date}",
+    category=23,
+    ai_label="Відео створено ШІ / AI-generated video",
+    lang="ua",
+)
+
+
+def long_reel(**changes):
+    return replace(ua_reel(post_ua=CHAPTERS), duration=300, long=True, **changes)
+
+
+def test_long_release_publishes_to_youtube_as_a_video_with_a_watch_link():
+    uploads = []
+    requests = []
+    github = ua_release(UA_FILES, requests)
+
+    def route(request):
+        if request.url.host in {"api.github.com", "github.com"}:
+            return github(request)
+        if request.method == "POST" and request.url.path.startswith("/upload/"):
+            if "thumbnails" in request.url.path:
+                return httpx.Response(200, json={})
+            uploads.append(json.loads(request.content))
+            return httpx.Response(200, headers={"Location": YT_SESSION})
+        if request.method == "PUT":
+            assert request.content == UA_VIDEO
+            return httpx.Response(201, json={"id": "longvideo1"})
+        return httpx.Response(
+            200,
+            json={"items": [{"processingDetails": {"processingStatus": "succeeded"}}]},
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(route)) as client:
+        youtube = YouTubeChannel(client, account=UA_YOUTUBE, clock=lambda: NOW)
+        channel = FactoryReelsChannel(
+            youtube,
+            lambda _: "token",
+            FactoryAssets(
+                Mock(**{"get_by_item.return_value": long_reel()}), client, PROJECTS
+            ),
+            use_release_video=True,
+            ua_account=True,
+        )
+        row = item(ItemState.PUBLISHING)
+        channel.validate(row, [])
+        remote = channel.publish_with_ref(
+            row, [], ref=None, claimed_at=NOW, save_ref=Mock()
+        )
+        assert remote == "longvideo1"
+        assert channel.permalink(remote) == "https://www.youtube.com/watch?v=longvideo1"
+    (upload,) = uploads
+    description = upload["snippet"]["description"]
+    # Chapters stay as the project wrote them; the account's AI label goes under them.
+    assert description == CHAPTERS + "\n\n" + UA_YOUTUBE.ai_label
+    assert "#Shorts" not in description and "#Shorts" not in upload["snippet"]["title"]
+    assert upload["status"]["containsSyntheticMedia"] is True
+
+
+def test_short_release_still_links_as_a_short():
+    with httpx.Client() as client:
+        youtube = YouTubeChannel(client, account=UA_YOUTUBE)
+        assert youtube.permalink("abc") == "https://www.youtube.com/shorts/abc"
+
+
+@pytest.mark.parametrize(
+    "name", ["tiktok-plitkivtsi", "facebook-reels", "instagram-reels"]
+)
+def test_long_release_is_refused_outside_youtube(name, monkeypatch):
+    with pytest.raises(ChannelError, match="long video goes to YouTube only"):
+        published_reel(name, long_reel(), UA_FILES, monkeypatch, use_release_video=True)
+
+
+def test_long_video_may_be_larger_than_a_reel():
+    big = 150_000_000
+    stored = {
+        "video.mp4": {"size": big, "sha256": "x"},
+        "cover.png": {"size": len(COVER), "sha256": sha256(COVER).hexdigest()},
+    }
+
+    def route(request):
+        return httpx.Response(
+            200,
+            json={
+                "assets": [
+                    {
+                        "name": "video.mp4",
+                        "size": big,
+                        "browser_download_url": URL,
+                    }
+                ]
+            },
+        )
+
+    for long, error in [(True, None), (False, "exceeds 100000000 bytes")]:
+        reel = replace(long_reel(), assets=stored, long=long)
+        with httpx.Client(transport=httpx.MockTransport(route)) as client:
+            fetcher = FactoryAssets(
+                Mock(**{"get_by_item.return_value": reel}), client, PROJECTS
+            )
+            if error is None:
+                fetcher.check_release(uuid4())
+            else:
+                with pytest.raises(ChannelError, match=error):
+                    fetcher.check_release(uuid4())

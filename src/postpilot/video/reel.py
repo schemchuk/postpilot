@@ -23,6 +23,8 @@ class ReelVideo:
     title: str | None = None
     tiktok: TikTokChoice | None = None
     inbox_fallback: bool = False
+    # T40: a long project video, published to YouTube as a regular video.
+    long: bool = False
 
     def video_bytes(self) -> bytes:
         video = self.video() if callable(self.video) else self.video

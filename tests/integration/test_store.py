@@ -135,6 +135,7 @@ def test_migration_up_noop_and_down(conn):
         "0028_project_edits",
         "0029_project_replies",
         "0030_project_reply_posting",
+        "0031_project_items_long_format",
     ]
     migrate.up(conn)
     assert applied_migrations(conn) == initial
@@ -145,6 +146,10 @@ def test_migration_up_noop_and_down(conn):
         )
         conn.execute("DELETE FROM items WHERE id = %s", (id,))
     assert "reply_id" in column_names(conn, "project_replies")
+    assert "long_format" in column_names(conn, "project_items")
+    migrate.down(conn)
+    assert applied_migrations(conn) == initial[:30]
+    assert "long_format" not in column_names(conn, "project_items")
     migrate.down(conn)
     assert applied_migrations(conn) == initial[:29]
     assert "reply_id" not in column_names(conn, "project_replies")
@@ -535,6 +540,14 @@ def test_project_reel_repeats_and_publisher_isolation(conn, repo, status):
     )
     assert store.create_approved_reel(projects, changed) == "replaced"
     assert store.get_by_item(item_id) == replace(changed, item_id=item_id)
+    assert not store.get_by_item(item_id).long
+    # T40: a release turned into `format: long` is a change, and the flag is kept.
+    long = replace(changed, long=True, duration=300)
+    assert store.create_approved_reel(projects, long) == "replaced"
+    assert store.get_by_item(item_id) == replace(long, item_id=item_id)
+    assert store.get_by_item(item_id).long
+    assert store.create_approved_reel(projects, changed) == "replaced"
+    assert not store.get_by_item(item_id).long
     replacement = persisted()
     with conn.transaction():
         conn.execute(

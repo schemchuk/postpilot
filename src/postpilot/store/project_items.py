@@ -51,6 +51,10 @@ class ProjectItem:
     post_ua: str | None = None
     # Set at intake only, for the notice: FB/IG dropped for lack of UA files (ADR 028 d3).
     meta_skipped: bool = field(default=False, compare=False)
+    # T40: a `format: long` release, a YouTube video of 3-15 minutes, not a Short.
+    long: bool = False
+    # Set at intake only, for the notice: channels a long video does not go to.
+    long_skipped: tuple[str, ...] = field(default=(), compare=False)
 
     @property
     def image_name(self) -> str | None:
@@ -87,16 +91,16 @@ class ProjectItemStore:
                 """
                 SELECT id, release_at, ai, post_de, post_threads, assets,
                     duration, project, item_id, threads_skipped, title_de, approval, kind, channels, fingerprint,
-                    post_ua
+                    post_ua, long_format
                 FROM project_items WHERE item_id = %s
                 """,
                 (item_id,),
             ).fetchone()
         if row is None:
             return None
-        *fields, channels, fingerprint, post_ua = row
+        *fields, channels, fingerprint, post_ua, long = row
         fields.extend((tuple(channels) if channels is not None else None, fingerprint))
-        return replace(ProjectItem(*fields), post_ua=post_ua)
+        return replace(ProjectItem(*fields), post_ua=post_ua, long=long)
 
     def list_due_item_ids(self, now: datetime) -> list[UUID]:
         with self.conn.transaction():
@@ -153,7 +157,7 @@ class ProjectItemStore:
             previous = self.conn.execute(
                 """
                 SELECT f.item_id, f.release_at, f.ai, f.assets, f.title_de, f.kind, f.approval,
-                    f.channels, i.state
+                    f.channels, f.long_format, i.state
                 FROM project_items f
                 JOIN items i ON i.id = f.item_id
                 WHERE f.project = %s AND f.id = %s FOR UPDATE OF i
@@ -172,6 +176,7 @@ class ProjectItemStore:
                 channels,
                 item.fingerprint,
                 item.post_ua,
+                item.long,
             )
             repo = ItemRepo(self.conn)
             if previous is None:
@@ -185,8 +190,8 @@ class ProjectItemStore:
                     """
                     INSERT INTO project_items (project, kind, id, tag, item_id, approval, release_at, ai,
                         assets, post_de, post_threads, threads_skipped, duration, title_de, channels, fingerprint,
-                        post_ua)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        post_ua, long_format)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
                         key,
@@ -210,6 +215,7 @@ class ProjectItemStore:
                 kind,
                 approval,
                 previous_channels,
+                previous_long,
                 previous_state,
             ) = previous
             if kind != item.kind or approval != project.approval:
@@ -219,12 +225,13 @@ class ProjectItemStore:
                 )
             if item.fingerprint is not None and previous_state == "SKIPPED":
                 return "refused", "the existing item was skipped"
-            if (release_at, ai, assets, title_de, previous_channels) == (
+            if (release_at, ai, assets, title_de, previous_channels, previous_long) == (
                 item.release_at,
                 item.ai,
                 item.assets,
                 item.title_de,
                 channels,
+                item.long,
             ):
                 if item.fingerprint is not None:
                     self.conn.execute(
@@ -247,7 +254,8 @@ class ProjectItemStore:
                 """
                 UPDATE project_items SET release_at = %s, ai = %s, assets = %s,
                     post_de = %s, post_threads = %s, threads_skipped = %s, duration = %s, title_de = %s,
-                    channels = %s, fingerprint = %s, post_ua = %s, preview_message_id = NULL,
+                    channels = %s, fingerprint = %s, post_ua = %s, long_format = %s,
+                    preview_message_id = NULL,
                     updated_at = now()
                 WHERE project = %s AND id = %s
                 """,
