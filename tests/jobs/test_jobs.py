@@ -744,7 +744,8 @@ def test_publish_failure_notification(telegram_error, caplog):
     expected = call(
         123,
         f"Publishing failed · {str(item_id)[:8]} · telegram\n"
-        f"linkedin: <error>{'x' * 293}\nthreads: unavailable",
+        f"linkedin: <error>{'x' * 293}\nthreads: unavailable\n\n"
+        "Retry the failed channels, or skip them?",
         {
             "inline_keyboard": [
                 [
@@ -858,7 +859,11 @@ def test_poll_processes_failed_retry_and_next_update(
         ]
         assert api.send_message.call_count == 3
         assert (
-            api.send_message.call_args_list[1].args[1].endswith("\nlinkedin: rejected")
+            api.send_message.call_args_list[1]
+            .args[1]
+            .endswith(
+                "\nlinkedin: rejected\n\nRetry the failed channels, or skip them?"
+            )
         )
 
 

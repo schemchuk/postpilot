@@ -139,5 +139,6 @@ def test_long_preview_sends_both_complete_variants(repo):
     item = repo.create_inbox_item(42, original, translation)
     Notifier(api, CHAT).send_preview(item, repo.get_variants(item.id))
     [(_, ua, first_markup), (_, de, second_markup)] = api.sent
-    assert ua.endswith(original) and de.endswith(translation)
+    assert ua.endswith(original)
+    assert de.endswith(f"{translation}\n\nApprove this post, edit it or skip it?")
     assert first_markup is None and second_markup is not None
