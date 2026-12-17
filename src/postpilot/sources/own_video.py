@@ -16,11 +16,15 @@ from postpilot.core.limits import (
 )
 from postpilot.core.models import Item
 from postpilot.core.states import IllegalTransition, ItemState
+from postpilot.notify.ask import ask
 from postpilot.notify.telegram import (
+    KeyboardRows,
     Notifier,
     TelegramApi,
     TelegramError,
     approval_keyboard,
+    approval_question,
+    question_tail,
     send_callback_result,
     tiktok_preview,
 )
@@ -38,19 +42,32 @@ WORK = re.compile(
 _INTERVIEW_LIMIT = 20_000
 _FILE_LIMIT = 20_000_000
 _INTAKE_TTL = 60 * 60
+# T42: each step waits for him, so its last line is the question its buttons answer.
 _INTAKE_PROMPTS = {
-    "kind": ("What kind of video?", (("Original", "original"), ("AI-generated", "ai"))),
-    "video": ("Send the video (MP4 up to 20 MB; Reels need 3-90 s).", ()),
+    "kind": (
+        "What kind of video is it, original or AI-generated?",
+        (("Original", "original"), ("AI-generated", "ai")),
+    ),
+    "video": (
+        "MP4 up to 20 MB; Reels need 3-90 s.\nSend the video here now, or cancel?",
+        (),
+    ),
     "description": (
-        "Video received.",
+        "Video received.\nUpload a description for it, or go without one?",
         (("Upload description", "upload"), ("No description", "none")),
     ),
     "text": (
-        "Send the text as messages or a .txt file, then press Done.",
+        "Send the text as messages or a .txt file.\nIs all of the text sent?",
         (("Done", "done"),),
     ),
 }
-_INTAKE_HINTS = {"description": "Choose Upload description, No description, or Cancel."}
+_INTAKE_HINTS = {
+    "description": "Upload a description, go without one, or cancel (buttons above)?"
+}
+INTERVIEW_PROMPT = ask(
+    "Video received. Reply with the interview text (message or .txt).",
+    "Generate the post now, or skip this video?",
+)
 _AWAITING = ItemState.AWAITING_APPROVAL
 _SCHEMA: dict[str, object] = {
     "type": "object",
@@ -64,6 +81,14 @@ def _is_text_file(doc: dict[str, Any]) -> bool:
     return bool(
         doc.get("mime_type") == "text/plain"
         or doc.get("file_name", "").lower().endswith(".txt")
+    )
+
+
+def no_description_preview(label: str, tiktok_details: str, rows: KeyboardRows) -> str:
+    return (
+        "Own video · no description · Instagram, Facebook, YouTube, TikTok · "
+        f"AI label: {label}{tiktok_details}\n\n"
+        + question_tail(approval_question(edit=False, regenerate=False), rows)
     )
 
 
@@ -191,7 +216,7 @@ class OwnVideoInbox:
             return None
         prompt = self.api.send_message(
             chat,
-            "Video received. Reply with the interview text (message or .txt), then press Generate.",
+            INTERVIEW_PROMPT,
             {
                 "inline_keyboard": [
                     [
@@ -495,7 +520,7 @@ class OwnVideoInbox:
             markup["inline_keyboard"].extend(rows)
             self.api.send_message(
                 video.chat_id,
-                f"Own video · no description · Instagram, Facebook, YouTube, TikTok · AI label: {label}{tiktok_details}",
+                no_description_preview(label, tiktok_details, rows),
                 markup,
             )
             return

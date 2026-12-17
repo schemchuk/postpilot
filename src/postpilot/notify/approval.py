@@ -398,6 +398,7 @@ class ApprovalHandler:
                 *_REPLY_RESULT_ACTIONS,
                 "eng:redraft",
                 "eng:send",
+                "ack",
             }
         ):
             return
@@ -410,6 +411,17 @@ class ApprovalHandler:
         chat_id = _object(message.get("chat")).get("id")
         message_id = message.get("message_id")
         keyboard = _object(message.get("reply_markup")).get("inline_keyboard", [])
+        if action == "ack":
+            # T42: an answer that only closes the question ("Keep", "Done", "Not now").
+            if chat_id == self.allowed_user_id and type(message_id) is int:
+                _reply(self.api.answer_callback_query, callback_id, "OK")
+                _reply(
+                    self.api.edit_message_reply_markup,
+                    chat_id,
+                    message_id,
+                    {"inline_keyboard": []},
+                )
+            return
         if tiktok_action:
             if chat_id == self.allowed_user_id and type(message_id) is int:
                 self._handle_tiktok(
@@ -665,7 +677,11 @@ class ApprovalHandler:
                 else "ua"
             )
             self.repo.bot_state.set_pending_edit(sender, item_id, lang)
-            _reply(self.api.send_message, chat_id, f"Send the new {lang.upper()} text.")
+            _reply(
+                self.api.send_message,
+                chat_id,
+                f"What should the new {lang.upper()} text say?",
+            )
             return
 
         if (

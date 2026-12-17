@@ -31,6 +31,8 @@ VERDICT = json.dumps(
     {"ai_score": 0, "passed": True, "issues": [], "unsupported_facts": []}
 )
 
+ASK = "\n\nApprove this post, edit it, regenerate it or skip it?"
+
 
 class ScriptedModel:
     def __init__(self, *responses):
@@ -330,14 +332,16 @@ def test_generation_payload_and_preview(job, in_series):
             {"part": 1, "post_de": "German", "post_uk": "Ukrainian"}
         ]
         assert job.messages[0].endswith(
-            "Source: alpha · part 2/3 · 0 commits · link allowed"
+            "Source: alpha · part 2/3 · 0 commits · link allowed" + ASK
         )
     else:
         assert system == POST_SYSTEM_PROMPT
         assert payload["week"] == str(WEEK)
         assert [project["name"] for project in payload["projects"]] == ["alpha"]
         assert len(payload["projects"][0]["readme_excerpt"]) == 1500
-        assert job.messages[0].endswith("Source: alpha · 1 commits · link allowed")
+        assert job.messages[0].endswith(
+            "Source: alpha · 1 commits · link allowed" + ASK
+        )
     assert job.variants == {"de": DE, "ua": UA}
     job.weekly.expire_older.assert_called_once_with(job.item.id)
 
@@ -493,9 +497,11 @@ def test_shortio_attribution_and_fallback(job, status):
 def test_preview_reserves_space_for_series_source(job):
     source = "Source: alpha · part 2/3 · 0 commits · link allowed"
     variants = [Variant(job.item.id, lang, "x" * 3000) for lang in ("de", "ua")]
-    preview = render_preview(job.item, variants, source_details=source)
+    preview = render_preview(
+        job.item, variants, source_details=source, question=ASK.strip()
+    )
     assert len(preview) == 4096
-    assert preview.endswith(source)
+    assert preview.endswith(source + ASK)
     assert (
         "\n\nDE\n" in preview
         and "\n\nUA (not published: LinkedIn UA paused)\n" in preview
@@ -718,7 +724,7 @@ def test_regenerate_replaces_both_variants_and_redoes_tracking(regeneration, sta
         [("de", job.item.id), ("ua", job.item.id)] if status == 200 else []
     )
     (preview,) = job.messages
-    assert preview.endswith(job.source)
+    assert preview.endswith(job.source + ASK)
     assert all(text in preview for text in job.variants.values())
     assert model.calls[0][:2] == (
         SERIES_SYSTEM_PROMPT,
@@ -750,7 +756,7 @@ def test_regeneration_failure_keeps_previous_preview(
     alert, preview, series_reply = job.messages
     assert alert == f"Regeneration failed, previous draft kept ({step})"
     assert "Old German" in preview and "Old Ukrainian" in preview
-    assert preview.endswith(job.source)
+    assert preview.endswith(job.source + ASK)
     assert series_reply.startswith("No active series.")
     assert "sensitive draft text" not in caplog.text
     job.series.complete.assert_not_called()
@@ -778,7 +784,7 @@ def test_regenerate_rolls_back_replace_errors(regeneration, failure):
     poll(job)
     assert job.variants == {"de": "Old German", "ua": "Old Ukrainian"}
     assert job.messages[0] == f"Regeneration failed, previous draft kept ({failure})"
-    assert job.messages[1].endswith(job.source)
+    assert job.messages[1].endswith(job.source + ASK)
 
 
 @pytest.mark.parametrize("series", [False, True])
@@ -810,7 +816,7 @@ def test_poll_restores_interrupted_draft_before_processing_replayed_callback(
     alert, preview, refusal = job.messages
     assert refusal == "Already handled"
     assert alert == "Regeneration interrupted, previous draft kept"
-    assert "Old German" in preview and preview.endswith(job.source)
+    assert "Old German" in preview and preview.endswith(job.source + ASK)
     method, body = job.telegram_calls[-1]
     assert method == "sendMessage"
     assert body["reply_parameters"]["message_id"] == 9
@@ -856,7 +862,7 @@ def test_planned_part_skips_ai_and_applies_link_policy(job, allowed, monkeypatch
         "payload": {"repo": "alpha", "part": 2, "total_parts": 3},
         "source_details": source,
     }
-    assert job.messages[0].endswith(source)
+    assert job.messages[0].endswith(source + ASK)
 
 
 @pytest.mark.parametrize("step", ["length", "link validation"])
@@ -887,7 +893,7 @@ def test_regenerate_planned_part_resends_stored_preview(regeneration, has_key):
     model.complete.assert_not_called()
     alert, preview = job.messages
     assert alert == "Regeneration is unavailable for a planned part"
-    assert preview.endswith(job.source)
+    assert preview.endswith(job.source + ASK)
     assert all(text in preview for text in job.variants.values())
     job.repo.update_variant_text.assert_not_called()
 

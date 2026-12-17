@@ -642,10 +642,13 @@ def test_tiktok_workflow_reports_caption_from_own_and_factory_adapters(
         result += f"\nCaption is {len(caption)} chars, TikTok allows 2200."
     telegram.send_message.assert_called_once_with(
         1,
-        f"{heading}\n{result}",
+        f"{heading}\n{result}\n\nPosted it from your TikTok inbox?",
         {
             "inline_keyboard": [
-                [{"text": "Open TikTok", "url": "https://www.tiktok.com/"}]
+                [
+                    {"text": "Open TikTok", "url": "https://www.tiktok.com/"},
+                    {"text": "Done", "callback_data": ANY},
+                ]
             ]
         },
     )

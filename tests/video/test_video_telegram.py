@@ -39,7 +39,8 @@ def test_notifier_preview_and_oversized_alert(monkeypatch):
     api.send_video.assert_called_once_with(
         123,
         b"1234567",
-        "AI-generated avatar video (label burned in) - approve to allow Instagram/Facebook",
+        "AI-generated avatar video (label burned in).\n\n"
+        "Approve it for Instagram and Facebook, or reject it?",
         {
             "inline_keyboard": [
                 [

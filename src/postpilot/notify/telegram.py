@@ -16,6 +16,7 @@ from postpilot.core.models import (
     Variant,
 )
 from postpilot.core.tiktok import TikTokSelection, TikTokToggle
+from postpilot.notify.ask import ack_button, ask, either, warn_unclear
 from postpilot.notify.handles import tiktok_open
 from postpilot.video.publications import LINKEDIN_VIDEO_CHANNELS
 from postpilot.video.store import VideoRender
@@ -101,6 +102,7 @@ class TelegramApi:
         parse_mode: str | None = None,
         reply_to_message_id: int | None = None,
     ) -> int:
+        warn_unclear(text, reply_markup)
         payload: dict[str, object] = {"chat_id": chat_id, "text": text}
         if parse_mode is not None:
             payload["parse_mode"] = parse_mode
@@ -152,6 +154,7 @@ class TelegramApi:
         caption: str = "",
         reply_markup: dict[str, Any] | None = None,
     ) -> None:
+        warn_unclear(caption, reply_markup)
         payload: dict[str, object] = {"chat_id": chat_id, "caption": caption}
         if isinstance(video, str):
             if reply_markup is not None:
@@ -213,6 +216,7 @@ class TelegramApi:
         parse_mode: str | None = None,
         reply_markup: dict[str, Any] | None = None,
     ) -> None:
+        warn_unclear(text, reply_markup)
         payload: dict[str, object] = {
             "chat_id": chat_id,
             "message_id": message_id,
@@ -266,7 +270,11 @@ def _variant_label(lang: Language) -> str:
 
 
 def render_preview(
-    item: Item, variants: Iterable[Variant], *, source_details: str = ""
+    item: Item,
+    variants: Iterable[Variant],
+    *,
+    source_details: str = "",
+    question: str = "",
 ) -> str:
     preview = _preview_heading(item)
     entries = [
@@ -275,6 +283,8 @@ def render_preview(
     footer = (
         f"\n\n{source_details}" if source_details and item.source == "github" else ""
     )
+    if question:
+        footer += f"\n\n{question}"
     remaining = (
         _MESSAGE_LIMIT
         - len(preview)
@@ -312,7 +322,31 @@ def approval_keyboard(
     }
 
 
+def approval_question(*, regenerate: bool = True, edit: bool = True) -> str:
+    """T42: the question the approval_keyboard answers."""
+    answers = [
+        "Approve this post",
+        *(["edit it"] if edit else []),
+        *(["regenerate it"] if regenerate else []),
+        "skip it",
+    ]
+    return f"{either(*answers)}?"
+
+
 type KeyboardRows = list[list[dict[str, str]]]
+_TIKTOK_FIRST = "TikTok: choose who can see it before you approve."
+
+
+def question_tail(question: str, rows: KeyboardRows | None = None) -> str:
+    """The question, after a TikTok line when a privacy choice must come first."""
+    needs_privacy = any(
+        button.get("callback_data", "").startswith("ttp:")
+        for row in rows or []
+        for button in row
+    )
+    return ask(_TIKTOK_FIRST if needs_privacy else "", question)
+
+
 TIKTOK_PRIVACY = {
     "pub": ("PUBLIC_TO_EVERYONE", "Public"),
     "fri": ("MUTUAL_FOLLOW_FRIENDS", "Friends"),
@@ -412,8 +446,10 @@ class Notifier:
         reels: bool = False,
         extra_rows: KeyboardRows | None = None,
     ) -> int:
-        markup = approval_keyboard(item.id, regenerate=item.source != "telegram")
+        regenerate = item.source != "telegram"
+        markup = approval_keyboard(item.id, regenerate=regenerate)
         markup["inline_keyboard"].extend(extra_rows or [])
+        tail = question_tail(approval_question(regenerate=regenerate), extra_rows)
         if item.source in {"telegram", "own_video"}:
             heading = _preview_heading(item, reels=reels)
             if item.source == "own_video" and source_details:
@@ -422,14 +458,16 @@ class Notifier:
                 f"{_variant_label(variant.lang)}\n{variant.text}"
                 for variant in variants
             ]
-            preview = "\n\n".join([heading, *sections])
+            preview = "\n\n".join([heading, *sections, tail])
             if len(preview) > _MESSAGE_LIMIT:
                 # Each variant fits on its own. Offer approval after both are sent.
                 for section in sections[:-1]:
                     self.api.send_message(self.chat_id, f"{heading}\n\n{section}")
-                preview = f"{heading}\n\n{sections[-1]}"
+                preview = f"{heading}\n\n{sections[-1]}\n\n{tail}"
         else:
-            preview = render_preview(item, variants, source_details=source_details)
+            preview = render_preview(
+                item, variants, source_details=source_details, question=tail
+            )
         return self.api.send_message(self.chat_id, preview, markup)
 
     def send_project_preview(
@@ -460,14 +498,19 @@ class Notifier:
         if threads is not None:
             sections.append(f"Threads\n{threads}")
         preview = "\n\n".join(sections)
-        if len((preview + tiktok_details).encode("utf-16-le")) // 2 <= _MESSAGE_LIMIT:
-            return self.api.send_message(self.chat_id, preview + tiktok_details, markup)
+        tail = (
+            tiktok_details
+            + "\n\n"
+            + question_tail("Approve this release, or reject it?", extra_rows)
+        )
+        if len((preview + tail).encode("utf-16-le")) // 2 <= _MESSAGE_LIMIT:
+            return self.api.send_message(self.chat_id, preview + tail, markup)
         # Keep every character when the preview needs multiple Telegram messages.
         for start in range(0, len(preview), 2000):
             end = start + 2000
             message_id = self.api.send_message(
                 self.chat_id,
-                preview[start:end] + (tiktok_details if end >= len(preview) else ""),
+                preview[start:end] + (tail if end >= len(preview) else ""),
                 markup if end >= len(preview) else None,
             )
         return message_id
@@ -484,7 +527,7 @@ class Notifier:
                 ]
             ]
         }
-        return self._send_long(text, markup)
+        return self._send_long(text, markup, "Apply this edit, or reject it?")
 
     def send_reply_preview(self, reply_uuid: UUID, text: str) -> int:
         """Approve / Reject for a reply release of a tap project (ADR 030 decision 4)."""
@@ -496,21 +539,31 @@ class Notifier:
                 ]
             ]
         }
-        return self._send_long(text, markup)
+        return self._send_long(text, markup, "Post this reply, or reject it?")
 
     def send_reply_result(
         self, text: str, reply_uuid: UUID, buttons: str | None
     ) -> int:
         """Posted reply with Delete, or a failure with Retry / Skip (ADR 030 decision 5, ADR 022)."""
         rows = {
-            "posted": [{"text": "Delete", "callback_data": f"rdelete:{reply_uuid}"}],
+            "posted": [
+                ack_button("Keep", reply_uuid),
+                {"text": "Delete", "callback_data": f"rdelete:{reply_uuid}"},
+            ],
             "failed": [
                 {"text": "Retry", "callback_data": f"rretry:{reply_uuid}"},
                 {"text": "Skip", "callback_data": f"rskip:{reply_uuid}"},
             ],
         }
-        markup = {"inline_keyboard": [rows[buttons]]} if buttons is not None else None
-        return self._send_long(text, markup)
+        questions = {
+            "posted": "Keep this reply on YouTube, or delete it?",
+            "failed": "Retry this reply, or skip it?",
+        }
+        if buttons is None:
+            return self._send_long(text, None)
+        return self._send_long(
+            text, {"inline_keyboard": [rows[buttons]]}, questions[buttons]
+        )
 
     def send_edit_result(self, text: str, failed: UUID | None = None) -> int:
         """Old -> new after an edit; Retry / Skip when it failed (ADR 029 decision 6, ADR 022)."""
@@ -526,15 +579,22 @@ class Notifier:
             if failed is not None
             else None
         )
-        return self._send_long(text, markup)
+        question = "Retry the failed channels, or skip them?" if failed else None
+        return self._send_long(text, markup, question)
 
-    def _send_long(self, text: str, markup: dict[str, Any] | None) -> int:
-        """Text in 2000-character parts; the buttons go on the last part."""
+    def _send_long(
+        self, text: str, markup: dict[str, Any] | None, question: str | None = None
+    ) -> int:
+        """Text in 2000-character parts; the question and the buttons end the last part."""
         message_id = 0
         for start in range(0, max(len(text), 1), 2000):
             end = start + 2000
+            last = end >= len(text)
+            part = text[start:end]
+            if last and question is not None:
+                part = ask(part, question)
             message_id = self.api.send_message(
-                self.chat_id, text[start:end], markup if end >= len(text) else None
+                self.chat_id, part, markup if last else None
             )
         return message_id
 
@@ -557,8 +617,11 @@ class Notifier:
                 ]
             ]
         }
+        text = ask(
+            "\n".join([heading, *lines]), "Retry the failed channels, or skip them?"
+        )
         try:
-            self.api.send_message(self.chat_id, "\n".join([heading, *lines]), markup)
+            self.api.send_message(self.chat_id, text, markup)
         except TelegramError:
             logging.getLogger(__name__).warning(
                 "Telegram publishing failure notification failed"
@@ -573,7 +636,10 @@ class Notifier:
         self.api.send_video(
             self.chat_id,
             video,
-            "AI-generated avatar video (label burned in) - approve to allow Instagram/Facebook",
+            ask(
+                "AI-generated avatar video (label burned in).",
+                "Approve it for Instagram and Facebook, or reject it?",
+            ),
             video_preview_markup(render.id, render.linkedin),
         )
 
@@ -583,12 +649,17 @@ class Notifier:
         *,
         photo: bytes | None = None,
         extra_rows: KeyboardRows | None = None,
+        question: str | None = None,
     ) -> None:
+        """A notice; with buttons it waits for him, so it must ask (T42)."""
+        if extra_rows and question is None:
+            raise ValueError("An alert with buttons needs a question")
         if photo is not None:
             self.api.send_photo(self.chat_id, photo)
-        if extra_rows:
+        if extra_rows and question is not None:
+            context = _truncate(text, _MESSAGE_LIMIT - len(question) - 2)
             self.api.send_message(
-                self.chat_id, _truncate(text), {"inline_keyboard": extra_rows}
+                self.chat_id, ask(context, question), {"inline_keyboard": extra_rows}
             )
         else:
             self.api.send_message(self.chat_id, _truncate(text))
@@ -601,7 +672,8 @@ class Notifier:
         channel: str = "tiktok",
         handle: str | None = None,
     ) -> None:
-        open_rows = tiktok_open(handle)
+        open_rows = [[*tiktok_open(handle)[0], ack_button("Done")]]
+        question = "Posted it from your TikTok inbox?"
         heading = (
             f"{channel}: no TikTok choice by release time, sent to your TikTok inbox. "
             "Finish in the TikTok app."
@@ -609,7 +681,9 @@ class Notifier:
             else f"{channel}: in your TikTok inbox, finish in the TikTok app."
         )
         if not caption:
-            self.send_alert(f"{heading}\nNo caption.", extra_rows=open_rows)
+            self.send_alert(
+                f"{heading}\nNo caption.", extra_rows=open_rows, question=question
+            )
             return
         note = (
             f"Caption is {len(caption)} chars, TikTok allows 2200."
@@ -620,11 +694,12 @@ class Notifier:
         message = f"{heading}\n{caption}"
         if note:
             message += f"\n{note}"
-        if len(message.encode("utf-16-le")) // 2 <= _MESSAGE_LIMIT:
-            self.send_alert(message, extra_rows=open_rows)
+        full = ask(message, question)
+        if len(full.encode("utf-16-le")) // 2 <= _MESSAGE_LIMIT:
+            self.send_alert(message, extra_rows=open_rows, question=question)
             return
 
-        self.send_alert(heading, extra_rows=open_rows)
+        self.send_alert(heading)
         start = size = 0
         for index, character in enumerate(caption):
             width = 2 if ord(character) > 0xFFFF else 1
@@ -635,6 +710,7 @@ class Notifier:
         self.send_alert(caption[start:])
         if note:
             self.send_alert(note)
+        self.send_alert("", extra_rows=open_rows, question=question)
 
     def send_renewal_prompt(
         self, provider: str, url: str, *, label: str | None = None
@@ -647,6 +723,9 @@ class Notifier:
         text = f"Renew {label} token"
         self.api.send_message(
             self.chat_id,
-            f"{text}. This link expires in 30 minutes.",
-            {"inline_keyboard": [[{"text": text, "url": url}]]},
+            ask(
+                f"{text}. This link expires in 30 minutes.",
+                f"Renew the {label} token now?",
+            ),
+            {"inline_keyboard": [[{"text": text, "url": url}, ack_button("Not now")]]},
         )

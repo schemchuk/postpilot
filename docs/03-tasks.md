@@ -545,6 +545,24 @@ ADRs: 026 (TikTok upload and recovery), 022 (Retry / Skip), 013 (no double publi
 Accept: tests: processing (upload or download) past 1 h -> failure, ref `tiktok-upload-stuck`, no new
 upload; a Retry with that ref uploads afresh; processing within 1 h stays pending; FAILED still uploads again.
 
+**T42** (Volodymyr 2026-12-17, the producer's T44 rule for every neighbour bot). Every message that waits for him asks one clear question. Owner Claude, reviewer Claude (self-review).
+His word: "коли боту будь-якому з суміжних проектів потребується дія від мене, нехай він чітко визначає
+питання і дає варіанти відповідей, які його влаштують". Many postpilot messages had buttons but no question
+("Publishing failed · ..." with Retry / Skip, the reply drafts, the TikTok inbox notice, the renewal link).
+Now every Telegram message with buttons ends with the question as its last line, ending with "?", and its
+buttons are all the answers that work. An answer that only closes the question ("Keep" a posted YouTube
+reply, "Done" for a LinkedIn draft or a TikTok inbox post, "Skip" a Threads comment, "Not now" for a
+renewal) is an `ack:<id>` button: it clears the buttons and changes nothing else. Long previews keep the
+question and the buttons on their last part; a sent reply has no buttons left. `notify/ask.py` holds
+`ask()`; `TelegramApi` logs a warning (and still sends) when a message with buttons has no question;
+`Notifier.send_alert` with buttons refuses to send without a question. Bot texts stay in English.
+ADRs: 022 (Retry / Skip), 029 (edit preview), 030 (reply preview), 026 (TikTok inbox), 013.
+Accept: tests (`tests/notify/test_ask.py`): every preview (text, GitHub, own video, project release, edit,
+reply), failure (publish, edit, reply), the video preview, the renewal prompt, the TikTok inbox notice, the
+reply drafts and the own-video steps end with a "?" question and carry their answers as buttons, long ones
+on the last part only; a vague question is refused; `ack` from him only clears the buttons, from anyone
+else does nothing.
+
 ## Order
-T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39 -> T40 (asked by the producer) -> T41.
+T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39 -> T40 (asked by the producer) -> T41 -> T42.
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.

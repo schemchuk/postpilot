@@ -224,7 +224,9 @@ def test_cursor_advance_idempotency_silent_reactions_and_html(poll):
     assert len(store.events) == 2 and model.complete.call_count == 2
     api.send_message.assert_called_once_with(
         42,
-        "&lt;Actor&gt; · linkedin\n\n<i>&lt;comment&gt;</i>\n\n<code>&lt;draft&gt;</code>",
+        "&lt;Actor&gt; · linkedin\n\n<i>&lt;comment&gt;</i>\n\n<code>&lt;draft&gt;</code>"
+        "\n\nYour own text as a reply to this message replaces the draft."
+        "\n\nPosted this draft on LinkedIn yourself, or want another variant?",
         {
             "inline_keyboard": [
                 [
@@ -233,6 +235,7 @@ def test_cursor_advance_idempotency_silent_reactions_and_html(poll):
                         "text": "Another variant",
                         "callback_data": f"eng:redraft:{comment.id}",
                     },
+                    {"text": "Done", "callback_data": f"ack:{comment.id}"},
                 ]
             ]
         },
@@ -317,7 +320,8 @@ def test_unsafe_post_url_has_no_button(poll, url):
     comment = next(iter(store.events.values()))
     _, keyboard = job.comment_message(replace(comment, post_url=url))
     assert [button["text"] for button in keyboard["inline_keyboard"][0]] == [
-        "Another variant"
+        "Another variant",
+        "Done",
     ]
 
 

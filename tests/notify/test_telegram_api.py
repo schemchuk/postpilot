@@ -225,8 +225,9 @@ def test_tiktok_draft_notice_preserves_caption_within_message_limit(caption):
     Notifier(api, 1).send_tiktok_draft(caption)
     messages = [call.args[1] for call in api.send_message.call_args_list]
     heading = "tiktok: in your TikTok inbox, finish in the TikTok app."
+    question = "Posted it from your TikTok inbox?"
     if not caption:
-        assert messages == [f"{heading}\nNo caption."]
+        assert messages == [f"{heading}\nNo caption.\n\n{question}"]
         return
     note = (
         f"Caption is {len(caption)} chars, TikTok allows 2200."
@@ -239,23 +240,27 @@ def test_tiktok_draft_notice_preserves_caption_within_message_limit(caption):
         expected = f"{heading}\n{caption}"
         if note:
             expected += f"\n{note}"
-        assert messages == [expected]
+        assert messages == [f"{expected}\n\n{question}"]
     else:
         assert messages[0] == heading
+        assert messages.pop() == question
         if note:
             assert messages.pop() == note
         assert "".join(messages[1:]) == caption
 
 
 @pytest.mark.parametrize("caption", ["", "Hallo", "a" * 5000])
-def test_tiktok_draft_notice_has_open_button_on_first_message_only(caption):
+def test_tiktok_draft_notice_has_its_buttons_on_the_question_only(caption):
     api = Mock()
     Notifier(api, 1).send_tiktok_draft(caption, channel="tiktok-x (@x)")
     calls = api.send_message.call_args_list
-    button = {
-        "inline_keyboard": [[{"text": "Open TikTok", "url": "https://www.tiktok.com/"}]]
-    }
-    assert calls[0].args[2] == button
+    buttons = calls[-1].args[2]["inline_keyboard"][0]
+    assert buttons[0] == {"text": "Open TikTok", "url": "https://www.tiktok.com/"}
+    assert buttons[1]["text"] == "Done"
+    assert buttons[1]["callback_data"].startswith("ack:")
     assert calls[0].args[1].startswith("tiktok-x (@x): in your TikTok inbox")
-    assert all(len(call.args) == 2 for call in calls[1:])
+    assert calls[-1].args[1].endswith("\n\nPosted it from your TikTok inbox?") or (
+        calls[-1].args[1] == "Posted it from your TikTok inbox?"
+    )
+    assert all(len(call.args) == 2 for call in calls[:-1])
     assert (len(calls) > 1) == (len(caption) > 4000)

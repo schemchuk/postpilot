@@ -547,6 +547,9 @@ def test_ai_label_in_outgoing_payload(case, ai, monkeypatch):
     wire = case.payload
     payload = server.payload(wire.path, phase="finish" if wire is FACEBOOK else None)
     caption = field(payload, wire.caption)
+    if wire in (DRAFT, FALLBACK, DRAFT_ACCOUNT):
+        # T42: the Telegram notice ends with its question, after the caption.
+        caption = caption.removesuffix("\n\nPosted it from your TikTok inbox?")
     assert TEXT in caption
     if wire is LINKEDIN:
         if case.kind in {"avatar", "own", "reel", "image"}:

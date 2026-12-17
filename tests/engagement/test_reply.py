@@ -116,6 +116,7 @@ def test_send_persists_container_before_publish_and_edits_telegram(reply):
         "Open post",
         "Another variant",
         "Send",
+        "Skip",
     ]
     responses += [ok(id="container"), ok(id="remote"), ok(permalink=LINK)]
     press()
@@ -138,7 +139,7 @@ def test_send_persists_container_before_publish_and_edits_telegram(reply):
         f"Reader · threads\n\n<i>&lt;comment&gt;</i>\n\n"
         f"<code>&lt;draft&gt;</code>\n\nSent: {LINK}",
         parse_mode="HTML",
-        reply_markup={"inline_keyboard": [[{"text": "Open post", "url": POST}]]},
+        reply_markup={"inline_keyboard": []},
     )
     handler.api.answer_callback_query.assert_not_called()
     handler.api.send_message.assert_not_called()

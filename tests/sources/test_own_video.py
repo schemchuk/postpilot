@@ -181,7 +181,9 @@ def test_guided_intake_takes_plain_reply_before_engagement_and_s2(monkeypatch):
         },
     }
     handler.handle_update(update)
-    api.send_message.assert_called_once_with(12, "What kind of video?")
+    api.send_message.assert_called_once_with(
+        12, "What kind of video is it, original or AI-generated?"
+    )
     own.store.claim_update.assert_called_once_with(1)
     engagement_edit.assert_not_called()
     inbox.handle_text.assert_not_called()

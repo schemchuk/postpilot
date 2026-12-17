@@ -956,7 +956,9 @@ def test_post_scan_sends_text_only_notice_or_split_preview(approval):
         store.set_preview_message.assert_not_called()
     else:
         assert len(messages) == 2 and messages[0][2] is None
-        assert "".join(message[1] for message in messages).endswith(post_de)
+        assert "".join(message[1] for message in messages).endswith(
+            post_de + "\n\nApprove this release, or reject it?"
+        )
         buttons = messages[1][2]["inline_keyboard"][0]
         item_id = store.preview_item_id.return_value
         assert [button["callback_data"] for button in buttons] == [
@@ -992,7 +994,9 @@ def test_image_post_intake_and_preview(name, photo, ai):
     assert f"AI label: {'yes' if ai else 'no'}" in message
     suffix = "\n\n" + AI_IMAGE_CAPTION_LABEL if ai else ""
     assert f"LinkedIn DE\n{stored.post_de}{suffix}" in message
-    assert message.endswith(f"Threads\n{stored.post_threads}{suffix}")
+    assert message.endswith(
+        f"Threads\n{stored.post_threads}{suffix}\n\nApprove this release, or reject it?"
+    )
 
 
 @pytest.mark.parametrize(

@@ -598,9 +598,11 @@ def _intake(
                     notice += f"\n\nFacebook/Instagram\n{item.post_ua}{suffix}"
                 if rows:
                     notify.send_alert(
-                        notice,
+                        notice
+                        + "\n\nNo choice by release time: it goes to your TikTok inbox.",
                         photo=photo if item.image_name else None,
                         extra_rows=rows,
+                        question="Who can see it on TikTok?",
                     )
                 elif item.image_name:
                     notify.send_alert(notice, photo=photo)

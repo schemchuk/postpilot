@@ -16,6 +16,7 @@ from postpilot.engagement.drafts import Analysis, ReplyDrafter
 from postpilot.engagement.imap import ImapError, message_text, read_inbox
 from postpilot.engagement.store import EngagementEvent, EngagementStore
 from postpilot.engagement.threads import ThreadsEngagementClient, ThreadsEngagementError
+from postpilot.notify.ask import ack_button, ask
 from postpilot.notify.telegram import TelegramApi, TelegramError
 from postpilot.sources.github import GitHubClient, GitHubError, RepoEngagement
 from postpilot.store.bot_state import BotState, GitHubWatchCounts
@@ -31,42 +32,59 @@ IMAP_ALERT_AFTER = 3
 def comment_message(
     event: EngagementEvent,
 ) -> tuple[str, dict[str, list[list[dict[str, str]]]]]:
+    """A comment with its reply draft; until the reply is sent it asks what to do (T42)."""
     actor = escape((event.actor or "Unknown actor")[:180])
     channel = escape(event.channel)
     comment = escape((event.text or "")[:1600])
     draft = escape((event.reply_draft or "Draft unavailable")[:1600])
+    text = f"{actor} · {channel}\n\n<i>{comment}</i>\n\n<code>{draft}</code>"
+    if event.reply_status == "SENT":
+        return text, {"inline_keyboard": []}
     buttons = []
-    if event.reply_status != "SENT":
-        buttons.append(
-            {"text": "Another variant", "callback_data": f"eng:redraft:{event.id}"}
+    if _safe_post_url(event.post_url):
+        buttons.append({"text": "Open post", "url": event.post_url or ""})
+    sendable = (
+        event.channel == "threads"
+        and event.kind == "comment"
+        and bool((event.reply_draft or "").strip())
+    )
+    buttons.append(
+        {"text": "Another variant", "callback_data": f"eng:redraft:{event.id}"}
+    )
+    if sendable:
+        buttons.append({"text": "Send", "callback_data": f"eng:send:{event.id}"})
+    if event.channel == "threads":
+        buttons.append(ack_button("Skip", event.id))
+        question = (
+            "Send this reply, get another variant or skip it?"
+            if sendable
+            else "Get a reply variant or skip it?"
         )
-        if (
-            event.channel == "threads"
-            and event.kind == "comment"
-            and (event.reply_draft or "").strip()
-        ):
-            buttons.append({"text": "Send", "callback_data": f"eng:send:{event.id}"})
-    if event.post_url and not any(
-        char.isspace() or char == "\\" or ord(char) < 32 for char in event.post_url
+    else:
+        buttons.append(ack_button("Done", event.id))
+        network = "LinkedIn" if event.channel == "linkedin" else channel
+        question = f"Posted this draft on {network} yourself, or want another variant?"
+    context = f"{text}\n\nYour own text as a reply to this message replaces the draft."
+    return ask(context, question), {"inline_keyboard": [buttons]}
+
+
+def _safe_post_url(post_url: str | None) -> bool:
+    if not post_url or any(
+        char.isspace() or char == "\\" or ord(char) < 32 for char in post_url
     ):
-        try:
-            url = urlsplit(event.post_url)
-            host = url.hostname or ""
-        except ValueError:
-            pass
-        else:
-            if (
-                url.scheme == "https"
-                and url.username is None
-                and any(
-                    host == domain or host.endswith(f".{domain}")
-                    for domain in _POST_DOMAINS
-                )
-            ):
-                buttons.insert(0, {"text": "Open post", "url": event.post_url})
-    return f"{actor} · {channel}\n\n<i>{comment}</i>\n\n<code>{draft}</code>", {
-        "inline_keyboard": [buttons] if buttons else []
-    }
+        return False
+    try:
+        url = urlsplit(post_url)
+        host = url.hostname or ""
+    except ValueError:
+        return False
+    return (
+        url.scheme == "https"
+        and url.username is None
+        and any(
+            host == domain or host.endswith(f".{domain}") for domain in _POST_DOMAINS
+        )
+    )
 
 
 def collect_linkedin(
