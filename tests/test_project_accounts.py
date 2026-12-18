@@ -102,7 +102,7 @@ def test_repo_config_loads():
     assert history.repo == "schemchuk/hearsay-and-stone" and history.kinds == ("reel",)
     assert (history.approval, history.max_per_day) == ("tap", 1)
     assert set(history.channels) == projects.en_channels()
-    assert projects.account("youtube-hearsay").handle is None
+    assert projects.account("youtube-hearsay").handle == "@HearsayStone"
     assert all(
         projects.account(name).ai_label == "AI-generated video"
         for name in projects.en_channels()

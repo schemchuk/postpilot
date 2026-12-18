@@ -41,11 +41,11 @@ approval = "tap"
 max_per_day = 1
 enabled = true
 
-# A new brand channel of the same Google account. Not opened yet (H1 of history-en): no
-# handle until it is; then the handle here (a PR with projects-ok) and
-# `youtube-import-token --account youtube-hearsay`. Until then its items are held.
+# A brand channel of the same Google account, opened 2026-12-18 (H1 of history-en):
+# Hearsay & Stone, UCcMyG9WpkiXdGwqAjgrqF4Q. Token: `youtube-import-token --account youtube-hearsay`.
 [accounts.youtube-hearsay]
 network = "youtube"
+handle = "@HearsayStone"
 lang = "en"  # publishes post_en.txt and title_en.txt (ADR 028 amendment 2026-12-18)
 default_title = "Hearsay & Stone · {date}"
 category = 27  # Education
