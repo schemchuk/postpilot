@@ -93,7 +93,20 @@ def test_repo_config_loads():
     assert [a.name for a in projects.extra_accounts()] == [
         "youtube-plitkivtsi",
         "tiktok-plitkivtsi",
+        "youtube-hearsay",
+        "tiktok-hearsay",
     ]
+    # T43: history-en, tapped, one a day, only its English accounts; the channel has no
+    # handle until it is opened.
+    history = projects.get("history-en")
+    assert history.repo == "schemchuk/hearsay-and-stone" and history.kinds == ("reel",)
+    assert (history.approval, history.max_per_day) == ("tap", 1)
+    assert set(history.channels) == projects.en_channels()
+    assert projects.account("youtube-hearsay").handle is None
+    assert all(
+        projects.account(name).ai_label == "AI-generated video"
+        for name in projects.en_channels()
+    )
     assert projects.get("hivewood").channels == (
         "youtube-plitkivtsi",
         "tiktok-plitkivtsi",
@@ -148,7 +161,6 @@ def test_network_of(channel, network):
             r"\.network: key",
         ),
         (YOUTUBE.replace('network = "youtube"', 'network = "vimeo"'), r"\.network:"),
-        (YOUTUBE.replace('handle = "@plitkivtsi"\n', ""), r"\.handle:"),
         (YOUTUBE.replace('"@plitkivtsi"', '"plitkivtsi"'), r"\.handle:"),
         (YOUTUBE.replace("category = 23", "category = 0"), r"\.category:"),
         (YOUTUBE.replace("category = 23", 'category = "23"'), r"\.category:"),
@@ -256,3 +268,26 @@ def test_project_account_channels_publish(tmp_path):
         "youtube-plitkivtsi",
         "tiktok-plitkivtsi",
     }
+
+
+def test_lang_en_account_needs_an_english_ai_label(tmp_path):
+    text = (
+        TIKTOK.replace("tiktok-plitkivtsi", "tiktok-en").replace(
+            '"@plitkivtsi"', '"@en"'
+        )
+        + 'lang = "en"\n'
+    )
+    with pytest.raises(ProjectsConfigError, match=r"\.ai_label: expected an English"):
+        load(tmp_path, text)
+    projects = load(tmp_path, text + 'ai_label = "AI-generated video"\n')
+    assert projects.en_channels() == {"tiktok-en"}
+    assert projects.ua_channels() == {"facebook", "instagram"}
+
+
+def test_accounts_without_a_handle_do_not_clash(tmp_path):
+    # T43: a channel not opened yet has no handle; two such accounts are allowed.
+    no_handle = YOUTUBE.replace('handle = "@plitkivtsi"\n', "")
+    projects = load(
+        tmp_path, no_handle + no_handle.replace("youtube-plitkivtsi", "youtube-two")
+    )
+    assert projects.account("youtube-two").handle is None

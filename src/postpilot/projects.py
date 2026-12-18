@@ -45,6 +45,8 @@ class Account:
     ai_label: str | None = None
     # "ua": the channel publishes a reel's Ukrainian files (video_ua.mp4, post_ua.txt,
     # cover_ua.png), as Facebook and Instagram do (ADR 028 amendment 2026-12-12).
+    # "en": it publishes video.mp4 and cover.png with post_en.txt and title_en.txt, under
+    # its own English AI label (ADR 028 amendment 2026-12-18, T43).
     lang: str | None = None
 
 
@@ -85,6 +87,12 @@ class Projects:
         return frozenset(
             {"facebook", "instagram"}
             | {account.name for account in self.accounts() if account.lang == "ua"}
+        )
+
+    def en_channels(self) -> frozenset[str]:
+        """Accounts with ``lang = "en"``: they publish a reel's English caption (T43)."""
+        return frozenset(
+            account.name for account in self.accounts() if account.lang == "en"
         )
 
     def accounts(self, network: str | None = None) -> tuple[Account, ...]:
@@ -144,7 +152,8 @@ class Projects:
         for key, fields in account_entries.items():
             account = _parse_account(key, fields)
             handle = (account.network, (account.handle or "").lower())
-            if handle in handles:
+            # A channel not opened yet has no handle (T43); its token import refuses.
+            if account.handle is not None and handle in handles:
                 raise ProjectsConfigError(f"accounts.{key}.handle: duplicate handle")
             handles.add(handle)
             accounts.append(account)
@@ -225,7 +234,9 @@ def _parse_account(key: str, fields: object) -> Account:
     for field in sorted(fields.keys() - allowed):
         raise error(field, "unknown field")
     handle = fields.get("handle")
-    if not isinstance(handle, str) or not HANDLE.fullmatch(handle):
+    if handle is not None and (
+        not isinstance(handle, str) or not HANDLE.fullmatch(handle)
+    ):
         raise error("handle", "expected @ and up to 30 letters, digits, dots or _")
 
     def text(field: str, limit: int) -> str | None:
@@ -250,11 +261,13 @@ def _parse_account(key: str, fields: object) -> Account:
     if category is not None and (type(category) is not int or not 1 <= category <= 44):
         raise error("category", "expected a YouTube category id from 1 to 44")
     lang = fields.get("lang")
-    if lang is not None and lang != "ua":
-        raise error("lang", 'expected "ua" or no lang')
-    return Account(
-        key, network, handle, default_title, category, text("ai_label", 100), lang
-    )
+    if lang is not None and lang not in ("ua", "en"):
+        raise error("lang", 'expected "ua", "en" or no lang')
+    ai_label = text("ai_label", 100)
+    if lang == "en" and ai_label is None:
+        # T43: an English account puts its own English AI label under post_en.txt.
+        raise error("ai_label", 'expected an English AI label with lang = "en"')
+    return Account(key, network, handle, default_title, category, ai_label, lang)
 
 
 def _parse_project(

@@ -136,6 +136,7 @@ def test_migration_up_noop_and_down(conn):
         "0029_project_replies",
         "0030_project_reply_posting",
         "0031_project_items_long_format",
+        "0032_project_items_english",
     ]
     migrate.up(conn)
     assert applied_migrations(conn) == initial
@@ -147,6 +148,11 @@ def test_migration_up_noop_and_down(conn):
         conn.execute("DELETE FROM items WHERE id = %s", (id,))
     assert "reply_id" in column_names(conn, "project_replies")
     assert "long_format" in column_names(conn, "project_items")
+    assert {"post_en", "title_en"} <= set(column_names(conn, "project_items"))
+    migrate.down(conn)
+    assert applied_migrations(conn) == initial[:31]
+    assert "post_en" not in column_names(conn, "project_items")
+    assert "title_en" not in column_names(conn, "project_items")
     migrate.down(conn)
     assert applied_migrations(conn) == initial[:30]
     assert "long_format" not in column_names(conn, "project_items")

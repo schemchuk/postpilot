@@ -30,3 +30,31 @@ network = "tiktok"
 handle = "@plitkivtsi"
 lang = "ua"
 ai_label = "Відео створено ШІ / AI-generated video"
+
+# T43 (history-en N1): the English history channel Hearsay & Stone. Its own repo's releases,
+# tapped by Volodymyr, at most one a day: Shorts and `format: long` for the weekly video.
+[projects.history-en]
+repo = "schemchuk/hearsay-and-stone"
+kinds = ["reel"]
+channels = ["youtube-hearsay", "tiktok-hearsay"]
+approval = "tap"
+max_per_day = 1
+enabled = true
+
+# A new brand channel of the same Google account. Not opened yet (H1 of history-en): no
+# handle until it is; then the handle here (a PR with projects-ok) and
+# `youtube-import-token --account youtube-hearsay`. Until then its items are held.
+[accounts.youtube-hearsay]
+network = "youtube"
+lang = "en"  # publishes post_en.txt and title_en.txt (ADR 028 amendment 2026-12-18)
+default_title = "Hearsay & Stone · {date}"
+category = 27  # Education
+ai_label = "AI-generated video"
+
+# The TikTok of his `t46-networks` answer. Its own token (consent as `tiktok-hearsay`,
+# runbook "Extra accounts"); until then its items are held.
+[accounts.tiktok-hearsay]
+network = "tiktok"
+handle = "@volodymyr.shemchuk"
+lang = "en"
+ai_label = "AI-generated video"

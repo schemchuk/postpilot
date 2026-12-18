@@ -563,6 +563,31 @@ reply drafts and the own-video steps end with a "?" question and carry their ans
 on the last part only; a vague question is refused; `ack` from him only clears the buttons, from anyone
 else does nothing.
 
+**T43** (asked by the producer for history-en, its N1, 2026-12-18). English accounts and the project `history-en`. Owner Claude, reviewer Claude (self-review).
+History in English («Hearsay & Stone») publishes through postpilot: an English reel from the public repo
+`schemchuk/hearsay-and-stone`, tapped by Volodymyr, at most one a day, Shorts and `format: long` for the
+weekly video. An account may carry `lang = "en"` (ADR 028 amendment 2026-12-18): it publishes
+`video.mp4` and `cover.png` with `post_en.txt` (and `title_en.txt` as its YouTube title), under its own
+English `ai_label`. A reel needs `post_de.txt`, `post_en.txt` or both. Without `post_en.txt` the English
+accounts are dropped from the reel and the intake notice says why; without `post_de.txt` every channel
+that reads it is dropped the same way; nothing left rejects the release. Accounts `youtube-hearsay` (new
+brand channel of the same Google account, not opened yet: no handle, no token; its items wait, its token
+check stays quiet until the handle is set) and `tiktok-hearsay` (`@volodymyr.shemchuk`, its own token,
+not imported yet). An account may have no handle; the token import then refuses. Migration 0032 adds
+`project_items.post_en` and `title_en`.
+ADRs: 028 amendment 2026-12-18 (English accounts), 027 (accounts, own AI label), 025 (projects, tap,
+projects guard), 026 (YouTube, TikTok), T40 (long videos).
+Accept: tests: an English release goes only to the `lang = "en"` accounts, with the English label in the
+caption they post (`tests/sources/test_project_release.py`, `tests/jobs/test_factory_contract.py`); a
+release without `post_en.txt` drops them with the reason, or is rejected when only they were left; an
+English-only release drops the German channels with the reason; a Ukrainian account never takes the
+English caption; `post_en.txt` limit counts the label for TikTok; a long English video goes to
+`youtube-hearsay` only; the repo config loads `history-en` (tap, 1 a day, English accounts only); an
+English-only reel is stored and read back (integration). His OK on the PR (new accounts: `projects-ok`).
+Not yet: the handle and token of `youtube-hearsay` (after he opens the channel, history-en H1), the token
+of `tiktok-hearsay`, the first English release (history-en T10). An `edit` release (ADR 029) for an
+English account still reads the German files.
+
 ## Order
-T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39 -> T40 (asked by the producer) -> T41 -> T42.
+T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39 -> T40 (asked by the producer) -> T41 -> T42 -> T43 (asked by the producer).
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.

@@ -56,3 +56,25 @@ His words: the Ukrainian version of the beekeeper cartoon goes out on every chan
 4. A change of an account's `lang` is a policy widening: the projects guard asks for `projects-ok`.
 5. Not covered yet: an `edit` release (ADR 029) for a Ukrainian account's video still reads the
    German title and caption files.
+
+## Amendment 2026-12-18: English accounts (asked by the producer, T43)
+
+The producer's history channel in English («Hearsay & Stone», its project `history-en`) publishes
+through postpilot. Its reels are English only.
+
+1. An account may carry `lang = "en"`. Its channel publishes `video.mp4` and `cover.png` with
+   `post_en.txt`; a YouTube account takes `title_en.txt` as its title (the rules of `title_de.txt`).
+   The caption ends with the default label line, which the account swaps for its own `ai_label`
+   (ADR 027 decision 2). An English account must declare an English `ai_label`.
+2. A reel carries `post_de.txt`, `post_en.txt` or both. Without `post_en.txt` the English accounts
+   are dropped from that reel; without `post_de.txt` every channel that reads it is dropped (all but
+   the English accounts, and the Ukrainian channels when the Ukrainian pair is there). The intake
+   notice names the dropped channels and the missing file; a release with no channel left is rejected.
+   An English account never gets the German or Ukrainian files, a Ukrainian one never the English.
+3. `post_en.txt`: 5,000 bytes; 2,200 characters with the AI label when a TikTok English account is
+   among the targets.
+4. A channel not opened yet may be declared without a handle: its token import refuses until the
+   handle is set (a widening, `projects-ok`), and the daily token check says nothing about it.
+5. `history-en`: `schemchuk/hearsay-and-stone`, kind `reel` (Shorts and `format: long`), `tap`, one a
+   day, channels `youtube-hearsay` and `tiktok-hearsay`.
+6. Not covered yet: an `edit` release (ADR 029) for an English account's video reads the German files.

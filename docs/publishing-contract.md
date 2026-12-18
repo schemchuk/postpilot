@@ -72,7 +72,7 @@ to both the reported asset size and downloaded bytes, unless noted.
 | Asset | Reel | Post | Intake limits |
 | --- | --- | --- | --- |
 | `manifest.json` | Required | Required | 16,000 bytes. See schema above. |
-| `post_de.txt` | Required | Required | 12,000 bytes. Reel: 2,200 characters when targeting TikTok, otherwise 3,000 characters. Both limits include any AI video label. Post: 3,000 characters with any AI image label. |
+| `post_de.txt` | Required (or `post_en.txt`) | Required | 12,000 bytes. Reel: 2,200 characters when targeting TikTok, otherwise 3,000 characters. Both limits include any AI video label. Post: 3,000 characters with any AI image label. |
 | `post_threads.txt` | Optional | Optional | 2,000 bytes and 500 characters, including any AI video or image label. |
 | `video.mp4` | Required | — | 100,000,000 bytes (500,000,000 with `"format": "long"`). Must have a video stream and an MP4 duration that ffprobe can read. Duration must be 3–90 seconds; with `"format": "long"` over 180 and at most 900. |
 | `cover.png` | Required | — | 10,000,000 bytes. Must start with the PNG signature. Used as the preview and as a thumbnail where supported. |
@@ -81,6 +81,8 @@ to both the reported asset size and downloaded bytes, unless noted.
 | `cover_ua.png` | Optional | — | Ukrainian cover for Instagram and Facebook; without it they use `cover.png`. Limits as `cover.png`. |
 | `image.png` or `image.jpg` | — | Optional | One image at most. 8,000,000 bytes. Must start with the matching PNG or JPEG signature. |
 | `title_de.txt` | Optional | — | YouTube title override. Use UTF-8, at most 16,000 bytes and at most 100 characters after trimming. |
+| `post_en.txt` | Optional (required without `post_de.txt`) | — | English caption for the accounts with `lang = "en"` (T43). 5,000 bytes; 2,200 characters including any AI video label when an English TikTok account is a target. |
+| `title_en.txt` | Optional | — | YouTube title of the English accounts, with the rules of `title_de.txt`. |
 
 Both caption files must be UTF-8, contain non-whitespace text and have no NUL
 characters. Whitespace and newlines count toward the limits. Postpilot does no
@@ -119,6 +121,19 @@ Without them, Instagram, Facebook and the `lang = "ua"` accounts are dropped fro
 Telegram intake notice says why; the other channels go ahead. If only those
 channels were left, intake rejects the release. `post_ua.txt` is posted as
 written, like `post_de.txt`.
+
+### English reels (T43)
+
+Every account with `lang = "en"` (today `youtube-hearsay` and `tiktok-hearsay`, the
+project `history-en`, ADR 028 amendment 2026-12-18) publishes `video.mp4` and
+`cover.png` with `post_en.txt`, and on YouTube `title_en.txt` as the title (without
+it, the first line or sentence of `post_en.txt`). Under the caption goes the
+account's own English AI label (`AI-generated video`). A reel needs `post_de.txt`,
+`post_en.txt` or both. Without `post_en.txt` the English accounts are dropped from
+that reel; without `post_de.txt` every other channel is dropped (Instagram,
+Facebook and the `lang = "ua"` accounts stay when the Ukrainian pair is there).
+The Telegram intake notice names the dropped channels and the missing file; if
+no channel is left, intake rejects the release. `post_en.txt` is posted as written.
 
 For YouTube, a title override reported as over 16,000 bytes, invalid UTF-8,
 a NUL, an empty trimmed title or a title over 100 characters leads to the

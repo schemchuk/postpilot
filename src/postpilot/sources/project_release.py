@@ -50,6 +50,7 @@ from postpilot.store.project_replies import ProjectReplyStore
 from postpilot.store.tiktok_settings import TikTokSettingsStore
 from postpilot.video.label import (
     AI_IMAGE_CAPTION_LABEL,
+    AI_VIDEO_CAPTION_LABEL,
     AI_VIDEO_CAPTION_SUFFIX,
     AI_VIDEO_CAPTION_SUFFIX_UA,
     label_video_thread,
@@ -117,11 +118,20 @@ def _read_reel(
     channels: tuple[str, ...] | None,
     fingerprint: str,
     ua_channels: frozenset[str] = frozenset(META_CHANNELS),
+    en_channels: frozenset[str] = frozenset(),
     long: bool = False,
 ) -> tuple[ProjectItem, bytes]:
     video_name, cover_name = "video.mp4", "cover.png"
-    names = [video_name, cover_name, "post_de.txt"]
-    if "post_threads.txt" in release.metadata:
+    # T43: an English release may come without post_de.txt; one of the two is required.
+    has_de = "post_de.txt" in release.metadata
+    has_en = "post_en.txt" in release.metadata
+    if not has_de and not has_en:
+        raise Rejected("missing post_de.txt or post_en.txt")
+    names = [video_name, cover_name]
+    names += [
+        name for name in ("post_de.txt", "post_en.txt") if name in release.metadata
+    ]
+    if "post_threads.txt" in release.metadata and has_de:
         names.append("post_threads.txt")
     ua_names = [name for name in (*_UA_PAIR, _UA_COVER) if name in release.metadata]
     if ua_names and not all(name in ua_names for name in _UA_PAIR):
@@ -135,7 +145,11 @@ def _read_reel(
         assets[name] = _asset_hash(data)
         return data
 
-    post_de = _text(download("post_de.txt"), "post_de.txt", LINKEDIN_TEXT_LIMIT)
+    post_de = (
+        _text(download("post_de.txt"), "post_de.txt", LINKEDIN_TEXT_LIMIT)
+        if has_de
+        else ""
+    )
     label = AI_VIDEO_CAPTION_SUFFIX if ai else ""
     targets = channels if channels is not None else project_channels
     # T40: a long video goes to YouTube only; the notice names the channels it skips.
@@ -158,11 +172,39 @@ def _read_reel(
                 "video_ua.mp4 and post_ua.txt"
             )
         targets = channels
+    # T43: the lang "en" accounts publish post_en.txt; without it they go without this
+    # reel, and without post_de.txt every channel that reads it goes too.
+    en_skipped: tuple[str, ...] = ()
+    de_skipped: tuple[str, ...] = ()
+    if not has_en:
+        en_skipped = tuple(name for name in targets if name in en_channels)
+    if not has_de:
+        de_skipped = tuple(
+            name
+            for name in targets
+            if name not in en_channels and not (ua_names and name in ua_channels)
+        )
+    if en_skipped or de_skipped:
+        channels = tuple(
+            name for name in targets if name not in (*en_skipped, *de_skipped)
+        )
+        if not channels:
+            need = "post_en.txt" if en_skipped else "post_de.txt"
+            raise Rejected(
+                f"{', '.join(sorted((*en_skipped, *de_skipped)))} need {need}"
+                if not (en_skipped and de_skipped)
+                else f"{', '.join(en_skipped)} need post_en.txt and "
+                f"{', '.join(de_skipped)} need post_de.txt"
+            )
+        targets = channels
+    german_targets = [
+        name
+        for name in targets
+        if name not in en_channels and not (ua_names and name in ua_channels)
+    ]
     # With the UA pair Instagram publishes post_ua.txt (ADR 028), checked below.
     short_caption_platforms = [
-        name
-        for name in ("Instagram", "TikTok")
-        if name.lower() in targets and not (name == "Instagram" and ua_names)
+        name for name in ("Instagram", "TikTok") if name.lower() in german_targets
     ]
     if short_caption_platforms:
         caption_limit, platform = 2200, "/".join(short_caption_platforms)
@@ -172,7 +214,19 @@ def _read_reel(
         raise Rejected(
             f"post_de.txt exceeds the {caption_limit}-character {platform} caption limit (including any AI label)"
         )
-    threads = _threads_text(post_de, urls, download, video_label=ai)
+    threads = _threads_text(post_de, urls, download, video_label=ai) if has_de else None
+    post_en = None
+    if has_en:
+        # TikTok captions are 2,200 characters; YouTube's 5,000-byte limit is the asset's.
+        en_tiktok = any(
+            network_of(name) == "tiktok" for name in targets if name in en_channels
+        )
+        en_limit = 2200 if en_tiktok else _LIMITS["post_en.txt"]
+        post_en = _text(download("post_en.txt"), "post_en.txt", en_limit)
+        if len(post_en + label) > en_limit:
+            raise Rejected(
+                f"post_en.txt exceeds {en_limit} characters including the AI video label"
+            )
     cover = download(cover_name)
     if not cover.startswith(_PNG):
         raise Rejected(f"{cover_name} must have a PNG signature")
@@ -196,18 +250,24 @@ def _read_reel(
         except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
             raise Rejected("could not probe video_ua.mp4 duration") from None
         _check_duration("video_ua.mp4", ua_duration, long)
-    title = None
-    if (title_asset := release.metadata.get("title_de.txt")) is not None:
+
+    def read_title(name: str) -> str | None:
+        if (title_asset := release.metadata.get(name)) is None:
+            return None
         size = title_asset.get("size")
         title = ""
-        if not (type(size) is int and size > _LIMITS["title_de.txt"]):
-            urls["title_de.txt"] = release.asset_url("title_de.txt")
+        if not (type(size) is int and size > _LIMITS[name]):
+            urls[name] = release.asset_url(name)
             try:
-                raw_title = download("title_de.txt").decode("utf-8")
+                raw_title = download(name).decode("utf-8")
             except UnicodeDecodeError:
                 raw_title = ""
             if "\0" not in raw_title:
                 title = fitting_title("", raw_title)
+        return title
+
+    title = read_title("title_de.txt")
+    title_en = read_title("title_en.txt") if has_en else None
     return ProjectItem(
         episode,
         release_at,
@@ -225,6 +285,10 @@ def _read_reel(
         meta_skipped=meta_skipped,
         long=long,
         long_skipped=long_skipped,
+        post_en=post_en,
+        title_en=title_en,
+        en_skipped=en_skipped,
+        de_skipped=de_skipped,
     ), cover
 
 
@@ -347,6 +411,7 @@ def read_manifest(
         channels=channels,
         fingerprint=fingerprint,
         ua_channels=(projects or Projects()).ua_channels(),
+        en_channels=(projects or Projects()).en_channels(),
         long=format_ == "long",
     )
 
@@ -486,15 +551,32 @@ def _notice(
         ua := [ua_label(c) for c in channels if c in ua_channels]
     ):
         lines.append(f"{', '.join(ua)}: Ukrainian video and caption.")
+    # T43: English accounts and the channels an English-only release goes without.
+    en_channels = projects.en_channels()
+    if item.en_skipped:
+        lines.append(
+            f"{', '.join(_channel_label(c, projects) for c in item.en_skipped)} "
+            "skipped: no post_en.txt in the release."
+        )
+    if item.de_skipped:
+        lines.append(
+            f"{', '.join(_channel_label(c, projects) for c in item.de_skipped)} "
+            "skipped: no post_de.txt in the release."
+        )
+    if item.post_en is not None and (
+        en := [_channel_label(c, projects) for c in channels if c in en_channels]
+    ):
+        lines.append(f"{', '.join(en)}: English caption and AI label.")
     # ADR 027 decision 6: every YouTube account gets its own title line, by network.
     youtube = [c for c in channels if network_of(c) == "youtube"]
     if item.kind == "reel" and youtube:
         for channel in youtube:
-            title = (
-                fitting_title(item.post_ua, None)
-                if channel in ua_channels and item.post_ua is not None
-                else fitting_title(item.post_de, item.title_de)
-            )
+            if channel in en_channels and item.post_en is not None:
+                title = fitting_title(item.post_en, item.title_en)
+            elif channel in ua_channels and item.post_ua is not None:
+                title = fitting_title(item.post_ua, None)
+            else:
+                title = fitting_title(item.post_de, item.title_de)
             name = (
                 "YouTube"
                 if channel == "youtube"
@@ -509,6 +591,22 @@ def _notice(
         lines.append("YouTube title: channel omitted.")
     lines.append(f"https://github.com/{project.repo}/releases/tag/{quote(item.tag)}")
     return "\n".join(lines)
+
+
+def _english(item: ProjectItem, targets: tuple[str, ...], projects: Projects) -> str:
+    """The English caption as the lang "en" accounts post it, label included (T43)."""
+    english = [c for c in targets if c in projects.en_channels()]
+    if item.post_en is None or not english:
+        return ""
+    sections = []
+    for channel in english:
+        account = projects.account(channel)
+        label = account.ai_label if account is not None else None
+        suffix = f"\n\n{label or AI_VIDEO_CAPTION_LABEL}" if item.ai else ""
+        sections.append(
+            f"\n\n{_channel_label(channel, projects)}\n{item.post_en}{suffix}"
+        )
+    return "".join(sections)
 
 
 def _intake(
@@ -596,6 +694,10 @@ def _intake(
                 ):
                     suffix = AI_VIDEO_CAPTION_SUFFIX_UA if item.ai else ""
                     notice += f"\n\nFacebook/Instagram\n{item.post_ua}{suffix}"
+                if item.post_en is not None and (
+                    english := _english(item, targets, projects)
+                ):
+                    notice += english
                 if rows:
                     notify.send_alert(
                         notice
@@ -613,9 +715,11 @@ def _intake(
                 message_id = notify.send_project_preview(
                     item_id,
                     photo,
-                    _notice(project, item, status, projects),
+                    _notice(project, item, status, projects)
+                    + _english(item, targets, projects),
                     item.post_de + label
-                    if item.kind == "reel" or "linkedin-de" in targets
+                    if item.post_de
+                    and (item.kind == "reel" or "linkedin-de" in targets)
                     else None,
                     item.threads_text if "threads" in targets else None,
                     extra_rows=rows,

@@ -26,7 +26,10 @@ _LIMITS = {
     "post_de.txt": 4 * LINKEDIN_TEXT_LIMIT,
     "post_ua.txt": 4 * 2200,
     "post_threads.txt": 4 * 500,
+    # T43: the English caption, a YouTube description of at most 5,000 bytes.
+    "post_en.txt": 5000,
     "title_de.txt": 16_000,
+    "title_en.txt": 16_000,
     # ADR 029 edit releases.
     "title.txt": 400,
     "description.txt": 5000,
