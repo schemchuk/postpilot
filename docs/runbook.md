@@ -406,9 +406,9 @@ locally with `complete_renewal(code)` (the bot rejects an unsigned state), which
 Then `[accounts.*]` and the project in `config/projects.toml` (PR with `projects-ok`) and
 `postpilot check-tokens`.
 
-Hearsay & Stone (T43, history-en): `youtube-hearsay` is declared without a handle until he opens
-the brand channel; then set `handle` (PR with `projects-ok`) and run the consent above, picking
-Hearsay & Stone, then `youtube-import-token --account youtube-hearsay`. `tiktok-hearsay` is
+Hearsay & Stone (T43, history-en): `youtube-hearsay` is the brand channel Hearsay & Stone
+(`@HearsayStone`, `UCcMyG9WpkiXdGwqAjgrqF4Q`, opened 2026-12-18); its token comes from the consent above,
+picking Hearsay & Stone, then `youtube-import-token --account youtube-hearsay`. `tiktok-hearsay` is
 `@volodymyr.shemchuk` with its own token: consent as above for the account `tiktok-hearsay`,
 logged in as `@volodymyr.shemchuk`. Until both tokens exist, history-en items wait (held).
 
