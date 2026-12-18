@@ -897,6 +897,7 @@ def publish_reels(
                     and network_of(channel.name) == "tiktok"
                     else None,
                     ua_account=channel.name in projects.ua_channels(),
+                    en_account=channel.name in projects.en_channels(),
                 )
                 for channel in (*reel_channels, *account_channels)
             ]
@@ -999,8 +1000,12 @@ def check_tokens(settings: Settings, conn: Connection[TupleRow]) -> None:
             except ProjectsConfigError as error:
                 logger.warning("Project configuration invalid: %s", error)
                 projects = Projects()
+            extra = projects.extra_accounts()
             for account in projects.accounts("youtube"):
                 if account.name != "youtube" and is_paused(account.name):
+                    continue
+                if account in extra and account.handle is None:
+                    # T43: a channel not opened yet; its handle and token come later.
                     continue
                 try:
                     YouTubeTokenManager(
@@ -1616,8 +1621,12 @@ def youtube_import_token(
         ),
         None,
     )
-    if declared is None or declared.handle is None:
+    if declared is None:
         raise ConfigError(f"{account} is not a YouTube account in config/projects.toml")
+    if declared.handle is None:
+        raise ConfigError(
+            f"{account} has no handle in config/projects.toml yet: set it first"
+        )
     if settings.youtube is None:
         raise ConfigError("YouTube client credentials are required")
     with httpx.Client() as client:
@@ -1663,9 +1672,13 @@ def tiktok_import_token(
             ),
             None,
         )
-        if declared is None or declared.handle is None:
+        if declared is None:
             raise ConfigError(
                 f"{account} is not a TikTok account in config/projects.toml"
+            )
+        if declared.handle is None:
+            raise ConfigError(
+                f"{account} has no handle in config/projects.toml yet: set it first"
             )
         provider, handle = account, declared.handle
     store = TokenStore(conn, TokenCipher(settings.token_encryption_key))

@@ -376,10 +376,13 @@ class FactoryReelsChannel:
         use_release_video: bool = False,
         tiktok_choice: Callable[[UUID, datetime], TikTokChoice | None] | None = None,
         ua_account: bool = False,
+        en_account: bool = False,
     ) -> None:
         self.name = channel.name
         # An account with lang "ua" publishes the Ukrainian files (ADR 028 amendment).
         self._ua_account = ua_account
+        # An account with lang "en" publishes post_en.txt and title_en.txt (T43).
+        self._en_account = en_account
         self.token_provider = channel.token_provider
         self._channel = channel
         self._read_token = read_token
@@ -395,7 +398,13 @@ class FactoryReelsChannel:
         ) and reel.post_ua is not None
 
     def _caption(self, reel: ProjectItem) -> str:
-        if self._ua(reel) and self.name in _UA_CHANNELS:
+        if self._en_account:
+            # Intake drops an English account from a reel without post_en.txt.
+            if reel.post_en is None:
+                raise ChannelError("The reel has no post_en.txt for an English account")
+            # YouTube and TikTok swap the default label for the account's English one.
+            text = reel.post_en + (f"\n\n{AI_VIDEO_CAPTION_LABEL}" if reel.ai else "")
+        elif self._ua(reel) and self.name in _UA_CHANNELS:
             assert reel.post_ua is not None
             text = reel.post_ua + (AI_VIDEO_CAPTION_SUFFIX_UA if reel.ai else "")
         elif self._ua(reel):
@@ -403,6 +412,9 @@ class FactoryReelsChannel:
             assert reel.post_ua is not None
             text = reel.post_ua + (f"\n\n{AI_VIDEO_CAPTION_LABEL}" if reel.ai else "")
         else:
+            # An English-only release has no post_de.txt; intake dropped this channel.
+            if not reel.post_de:
+                raise ChannelError("The reel has no post_de.txt")
             text = reel.post_de + (f"\n\n{AI_VIDEO_CAPTION_LABEL}" if reel.ai else "")
         if self._caption_limit is not None and len(text) > self._caption_limit:
             raise ChannelError(
@@ -466,7 +478,11 @@ class FactoryReelsChannel:
                 cover=partial(self._assets.cover, item.id, ua=ua),
                 cover_url=cover_url,
                 # title_de.txt is German: a Ukrainian account takes its title from post_ua.
-                title=None if ua and self._ua_account else reel.title_de,
+                title=reel.title_en
+                if self._en_account
+                else None
+                if ua and self._ua_account
+                else reel.title_de,
                 tiktok=self._tiktok_choice(item.id, reel.release_at)
                 if self._tiktok_choice
                 else None,

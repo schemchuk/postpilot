@@ -12,6 +12,7 @@ from postpilot.core.tiktok import TikTokSelection
 from postpilot.notify.telegram import Notifier, TelegramApi
 from postpilot.projects import Account, Project, Projects
 from postpilot.sources.project_release import (
+    _english,
     _notice,
     _releases,
     read_manifest,
@@ -1397,3 +1398,132 @@ def test_long_video_may_be_larger_than_a_reel():
             lambda _: 12,
             projects=LONG_PROJECTS,
         )
+
+
+# T43 (history-en N1): accounts with lang "en" publish post_en.txt with an English label.
+EN_YOUTUBE = Account(
+    "youtube-hearsay",
+    "youtube",
+    None,
+    "Hearsay & Stone · {date}",
+    27,
+    "AI-generated video",
+    "en",
+)
+EN_TIKTOK = Account(
+    "tiktok-hearsay",
+    "tiktok",
+    "@volodymyr.shemchuk",
+    ai_label="AI-generated video",
+    lang="en",
+)
+EN_ONLY = replace(PROJECT, channels=("youtube-hearsay", "tiktok-hearsay"))
+EN_MIXED = replace(
+    PROJECT, channels=("linkedin-de", "youtube", "youtube-hearsay", "tiktok-hearsay")
+)
+EN_TEXT = "The stone that heard everything."
+
+
+def english_files(manifest=None, *, de=False):
+    files = release_files(manifest) | {"post_en.txt": EN_TEXT.encode()}
+    if not de:
+        del files["post_de.txt"]
+    return files
+
+
+def en_projects(project):
+    return Projects((project,), (EN_YOUTUBE, EN_TIKTOK, UA_YOUTUBE, UA_TIKTOK))
+
+
+def load_en(files, project, duration=12):
+    with httpx.Client(transport=httpx.MockTransport(download(files))) as client:
+        return read_manifest(
+            ProjectRelease(client, project.repo, TAG, assets=metadata(files)),
+            project,
+            NOW,
+            "fingerprint",
+            lambda _: duration,
+            projects=en_projects(project),
+        )
+
+
+def test_english_release_goes_to_the_english_accounts_with_english_label():
+    reel, _ = load_en(english_files(), EN_ONLY)
+    assert reel.channels is None and reel.post_en == EN_TEXT and reel.post_de == ""
+    assert reel.post_threads is None and "post_de.txt" not in reel.assets
+    assert reel.assets["post_en.txt"]["sha256"] == sha256(EN_TEXT.encode()).hexdigest()
+    notice = _notice(EN_ONLY, reel, "new", en_projects(EN_ONLY))
+    assert "English caption and AI label." in notice
+    assert "YouTube youtube-hearsay title: The stone that heard everything." in notice
+    english = _english(reel, EN_ONLY.channels, en_projects(EN_ONLY))
+    assert english.count(f"{EN_TEXT}\n\nAI-generated video") == 2
+    assert AI_VIDEO_CAPTION_LABEL not in english
+
+
+def test_english_only_release_drops_the_german_channels_with_the_reason():
+    reel, _ = load_en(english_files(), EN_MIXED)
+    assert reel.channels == ("youtube-hearsay", "tiktok-hearsay")
+    assert reel.de_skipped == ("linkedin-de", "youtube")
+    notice = _notice(EN_MIXED, reel, "new", en_projects(EN_MIXED))
+    assert "linkedin-de, youtube skipped: no post_de.txt in the release." in notice
+
+
+def test_release_without_post_en_drops_the_english_accounts_with_the_reason():
+    reel, _ = load_en(release_files(), EN_MIXED)
+    assert reel.channels == ("linkedin-de", "youtube")
+    assert reel.en_skipped == ("youtube-hearsay", "tiktok-hearsay")
+    notice = _notice(EN_MIXED, reel, "new", en_projects(EN_MIXED))
+    assert "skipped: no post_en.txt in the release." in notice
+    assert "youtube-hearsay, " in notice and "tiktok.com/@volodymyr.shemchuk" in notice
+
+
+def test_release_without_post_en_and_only_english_accounts_rejects():
+    with pytest.raises(Rejected, match="need post_en.txt"):
+        load_en(release_files(), EN_ONLY)
+
+
+def test_release_without_any_caption_rejects():
+    files = release_files()
+    del files["post_de.txt"]
+    with pytest.raises(Rejected, match="missing post_de.txt or post_en.txt"):
+        load_en(files, EN_ONLY)
+
+
+def test_both_captions_keep_every_channel():
+    reel, _ = load_en(english_files(de=True), EN_MIXED)
+    assert reel.channels is None and reel.post_de == "  Exact text.\n"
+    assert reel.post_en == EN_TEXT
+
+
+def test_ua_accounts_never_take_the_english_caption():
+    project = replace(PROJECT, channels=("youtube-plitkivtsi", "youtube-hearsay"))
+    reel, _ = load_en(english_files(), project)
+    # No post_de.txt and no Ukrainian pair: the Ukrainian account goes without it.
+    assert reel.channels == ("youtube-hearsay",)
+
+
+@pytest.mark.parametrize(
+    ("ai", "limit"), [(True, 2200 - len(VIDEO_LABEL)), (False, 2200)]
+)
+def test_post_en_limit_with_tiktok_counts_the_label(ai, limit):
+    manifest = MANIFEST | {"ai": ai}
+    files = english_files(manifest) | {"post_en.txt": b"a" * limit}
+    assert load_en(files, EN_ONLY)[0].post_en == "a" * limit
+    files["post_en.txt"] = b"a" * (limit + 1)
+    with pytest.raises(Rejected, match="post_en.txt exceeds 2200"):
+        load_en(files, EN_ONLY)
+
+
+def test_title_en_is_the_english_youtube_title():
+    files = english_files() | {"title_en.txt": b"Why the stone remembers\n"}
+    reel, _ = load_en(files, EN_ONLY)
+    assert reel.title_en == "Why the stone remembers"
+    assert "title: Why the stone remembers" in _notice(
+        EN_ONLY, reel, "new", en_projects(EN_ONLY)
+    )
+
+
+def test_long_english_video_goes_to_youtube_hearsay_only():
+    reel, _ = load_en(english_files(LONG), EN_ONLY, duration=600)
+    assert reel.long and reel.channels == ("youtube-hearsay",)
+    assert reel.long_skipped == ("tiktok-hearsay",)

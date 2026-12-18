@@ -4,7 +4,7 @@ import pytest
 import test_store
 from psycopg.errors import CheckViolation, RaiseException
 
-from postpilot.projects import FACTORY_PROJECT, Projects
+from postpilot.projects import FACTORY_PROJECT, Project, Projects
 from postpilot.store import migrate
 from postpilot.store.project_items import ProjectItem, ProjectItemStore
 
@@ -15,7 +15,7 @@ conn = test_store.conn
 
 def test_project_items_migration_round_trip(conn):
     # Step back to the schema before 0021.
-    migrate.down(conn, 11)  # 0031 through 0021
+    migrate.down(conn, 12)  # 0032 through 0021
     with conn.transaction():
         conn.execute(
             "INSERT INTO items (id, source, state) VALUES (%s, 'factory', 'APPROVED')",
@@ -64,7 +64,7 @@ def test_project_items_migration_round_trip(conn):
             "UPDATE project_items SET title_de = 'Changed' WHERE id = 'original'"
         )
 
-    migrate.down(conn, 11)  # 0031 through 0021
+    migrate.down(conn, 12)  # 0032 through 0021
     with conn.transaction():
         assert conn.execute(
             """
@@ -103,7 +103,7 @@ def test_down_refuses_unrepresentable_rows(conn, project, kind):
             (project, kind, f"{kind}/extra", item_id),
         )
     try:
-        migrate.down(conn, 10)  # 0031 through 0022
+        migrate.down(conn, 11)  # 0032 through 0022
         with pytest.raises(RaiseException, match="rows exist outside beekeeper reels"):
             migrate.down(conn)
         with conn.transaction():
@@ -191,6 +191,7 @@ def test_long_format_duration_check(conn, duration, long, kind, allowed):
 
 def test_down_refuses_a_stored_long_video(conn):
     item_id = _insert_reel(conn, 300, True)
+    migrate.down(conn)  # 0032 (T43) keeps the long video; 0031 refuses it
     try:
         with pytest.raises(CheckViolation):
             migrate.down(conn)
@@ -200,3 +201,38 @@ def test_down_refuses_a_stored_long_video(conn):
             conn.execute("DELETE FROM items WHERE id = %s", (item_id,))
     migrate.down(conn)
     migrate.up(conn)
+
+
+def test_english_only_reel_keeps_post_en_and_title_en(conn):
+    # T43: a history-en reel has no post_de.txt; the English caption and title are kept.
+    from datetime import UTC, datetime
+
+    history = Project(
+        "history-en", "schemchuk/hearsay-and-stone", ("reel",), ("youtube",), "auto"
+    )
+    registry = Projects((history,))
+    store = ProjectItemStore(conn)
+    reel = ProjectItem(
+        uuid4().hex,
+        datetime.now(UTC),
+        True,
+        "",
+        None,
+        {},
+        12,
+        history.key,
+        post_en="The stone that heard everything.",
+        title_en="Hearsay",
+    )
+    assert store.create_approved_reel(registry, reel) == "new"
+    (item_id,) = [
+        item_id
+        for item_id in store.list_due_item_ids(datetime.now(UTC))
+        if store.get_by_item(item_id).id == reel.id
+    ]
+    saved = store.get_by_item(item_id)
+    assert (saved.post_de, saved.post_en, saved.title_en) == (
+        "",
+        "The stone that heard everything.",
+        "Hearsay",
+    )

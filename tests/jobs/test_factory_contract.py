@@ -29,6 +29,7 @@ from postpilot.video.label import (
     AI_IMAGE_CAPTION_LABEL,
     AI_VIDEO_CAPTION_LABEL,
     AI_VIDEO_CAPTION_SUFFIX_UA,
+    account_caption,
 )
 
 NOW = datetime(2026, 12, 1, 7, tzinfo=UTC)
@@ -1023,7 +1024,14 @@ def ua_reel(*, ai=True, post_ua=UA_TEXT, files=UA_FILES, stored=None):
 
 
 def published_reel(
-    name, reel, files, monkeypatch, *, use_release_video=False, ua_account=False
+    name,
+    reel,
+    files,
+    monkeypatch,
+    *,
+    use_release_video=False,
+    ua_account=False,
+    en_account=False,
 ):
     monkeypatch.setattr(
         "postpilot.channels.factory._fit_video", lambda data, **_: data + b"-fit"
@@ -1039,6 +1047,8 @@ def published_reel(
             cover_url=video.cover_url,
             duration=video.duration,
         )
+        if en_account:
+            seen["title"] = video.title
         video.validate(name, 90)
         return "remote"
 
@@ -1058,6 +1068,7 @@ def published_reel(
             caption_limit=2200 if name == "instagram-reels" else None,
             use_release_video=use_release_video,
             ua_account=ua_account,
+            en_account=en_account,
         )
         channel.validate(item(ItemState.PUBLISHING), [])
         assert (
@@ -1159,6 +1170,57 @@ def test_ua_account_keeps_german_for_an_item_without_ukrainian(monkeypatch):
         ua_account=True,
     )
     assert seen["video"] == VIDEO
+
+
+# T43: a lang "en" account publishes video.mp4, cover.png, post_en.txt and title_en.txt.
+EN_TEXT = "The stone that heard everything."
+EN_LABEL = "AI-generated video"
+
+
+def en_reel(*, ai=True, post_en=EN_TEXT, title_en="Hearsay"):
+    return replace(
+        ua_reel(ai=ai, post_ua=None), post_de="", post_en=post_en, title_en=title_en
+    )
+
+
+@pytest.mark.parametrize("name", ["youtube-hearsay", "tiktok-hearsay"])
+@pytest.mark.parametrize("ai", [False, True])
+def test_en_accounts_publish_the_english_caption(name, ai, monkeypatch):
+    seen, requests = published_reel(
+        name,
+        en_reel(ai=ai),
+        UA_FILES,
+        monkeypatch,
+        use_release_video=True,
+        en_account=True,
+    )
+    assert seen["video"] == VIDEO and seen["cover"] == COVER
+    assert seen["caption"] == EN_TEXT + (f"\n\n{AI_VIDEO_CAPTION_LABEL}" if ai else "")
+    assert seen["title"] == "Hearsay"
+    assert "video_ua.mp4" not in requests
+    # The account swaps the default line for its own English label (ADR 027 decision 2).
+    assert account_caption(seen["caption"], ai, EN_LABEL) == EN_TEXT + (
+        f"\n\n{EN_LABEL}" if ai else ""
+    )
+
+
+def test_en_account_never_publishes_german_without_post_en(monkeypatch):
+    with pytest.raises(ChannelError, match="no post_en.txt"):
+        published_reel(
+            "youtube-hearsay",
+            en_reel(post_en=None),
+            UA_FILES,
+            monkeypatch,
+            use_release_video=True,
+            en_account=True,
+        )
+
+
+def test_german_channel_refuses_an_english_only_reel(monkeypatch):
+    with pytest.raises(ChannelError, match="no post_de.txt"):
+        published_reel(
+            "youtube", en_reel(), UA_FILES, monkeypatch, use_release_video=True
+        )
 
 
 # T40: a `format: long` release is a YouTube video, published to YouTube only.

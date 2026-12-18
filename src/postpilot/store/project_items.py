@@ -55,6 +55,13 @@ class ProjectItem:
     long: bool = False
     # Set at intake only, for the notice: channels a long video does not go to.
     long_skipped: tuple[str, ...] = field(default=(), compare=False)
+    # T43: the English caption and title the lang "en" accounts publish; an English-only
+    # release keeps post_de empty, and intake dropped every channel that reads it.
+    post_en: str | None = None
+    title_en: str | None = None
+    # Set at intake only, for the notice: dropped for lack of post_en.txt / post_de.txt.
+    en_skipped: tuple[str, ...] = field(default=(), compare=False)
+    de_skipped: tuple[str, ...] = field(default=(), compare=False)
 
     @property
     def image_name(self) -> str | None:
@@ -91,16 +98,22 @@ class ProjectItemStore:
                 """
                 SELECT id, release_at, ai, post_de, post_threads, assets,
                     duration, project, item_id, threads_skipped, title_de, approval, kind, channels, fingerprint,
-                    post_ua, long_format
+                    post_ua, long_format, post_en, title_en
                 FROM project_items WHERE item_id = %s
                 """,
                 (item_id,),
             ).fetchone()
         if row is None:
             return None
-        *fields, channels, fingerprint, post_ua, long = row
+        *fields, channels, fingerprint, post_ua, long, post_en, title_en = row
         fields.extend((tuple(channels) if channels is not None else None, fingerprint))
-        return replace(ProjectItem(*fields), post_ua=post_ua, long=long)
+        return replace(
+            ProjectItem(*fields),
+            post_ua=post_ua,
+            long=long,
+            post_en=post_en,
+            title_en=title_en,
+        )
 
     def list_due_item_ids(self, now: datetime) -> list[UUID]:
         with self.conn.transaction():
@@ -177,6 +190,8 @@ class ProjectItemStore:
                 item.fingerprint,
                 item.post_ua,
                 item.long,
+                item.post_en,
+                item.title_en,
             )
             repo = ItemRepo(self.conn)
             if previous is None:
@@ -190,8 +205,9 @@ class ProjectItemStore:
                     """
                     INSERT INTO project_items (project, kind, id, tag, item_id, approval, release_at, ai,
                         assets, post_de, post_threads, threads_skipped, duration, title_de, channels, fingerprint,
-                        post_ua, long_format)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        post_ua, long_format, post_en, title_en)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                        %s, %s)
                     """,
                     (
                         key,
@@ -255,7 +271,7 @@ class ProjectItemStore:
                 UPDATE project_items SET release_at = %s, ai = %s, assets = %s,
                     post_de = %s, post_threads = %s, threads_skipped = %s, duration = %s, title_de = %s,
                     channels = %s, fingerprint = %s, post_ua = %s, long_format = %s,
-                    preview_message_id = NULL,
+                    post_en = %s, title_en = %s, preview_message_id = NULL,
                     updated_at = now()
                 WHERE project = %s AND id = %s
                 """,
