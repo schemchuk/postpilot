@@ -20,7 +20,7 @@ def test_inbox_creates_both_variants_and_deduplicates_after_preview_failure(repo
     model.complete.return_value = "Mein Text"
     api = Mock()
     api.send_message.side_effect = TelegramError("send failed")
-    original = "  Мій текст\r\n\r\nРядок 2 🐧  "
+    original = "  Мій текст про бота\r\n\r\nРядок 2 🐧  "
     inbox = TelegramInbox(repo, api, model)
     with pytest.raises(TelegramError):
         inbox.handle_text(101, 12, original)

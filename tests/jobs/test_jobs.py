@@ -273,7 +273,7 @@ def test_poll_only_creates_translation_client_with_key(
             "message": {
                 "from": {"id": settings.telegram_chat_id},
                 "chat": {"id": settings.telegram_chat_id},
-                "text": "Мій текст",
+                "text": "Мій текст про нову версію бота",
             },
         }
     ]
@@ -290,7 +290,9 @@ def test_poll_only_creates_translation_client_with_key(
         )
     else:
         client.assert_called_once_with(key)
-        repo.create_inbox_item.assert_called_once_with(50, "Мій текст", "Mein Text")
+        repo.create_inbox_item.assert_called_once_with(
+            50, "Мій текст про нову версію бота", "Mein Text"
+        )
 
 
 @pytest.mark.parametrize("source", ["telegram", "own_video"])

@@ -130,7 +130,9 @@ def test_reply_join_dedupe_and_unknown_fallback(bot, conn, media, monkeypatch):
     event(text="a" * 20_000, **reply)
     api.send_message.assert_called_with(12, "Interview exceeds 20,000 characters.")
     model.complete.return_value = "Übersetzt"
-    event(text="Окремий допис", reply_to_message={"message_id": -1})
+    event(
+        text="Окремий допис про нову версію бота", reply_to_message={"message_id": -1}
+    )
     assert " · telegram" in api.send_message.call_args.args[1]
 
     model.complete.return_value = '{"de":"Text","ua":"Текст"}'
