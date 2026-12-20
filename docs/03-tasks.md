@@ -609,6 +609,23 @@ the allowlist) and an unknown name are rejected with the reason; a project witho
 before; the rejection notice in Telegram names the release, the reason and that nothing waits for approval.
 Contract updated.
 
+**T45** (found by history-en, his word 2026-12-20: "зайобує шукати кнопку апрув по історії бота"). Releases
+waiting for his Approve, at the bottom of the chat. Owner Claude, reviewer Claude (self-review).
+history-en sends a week's releases at once (its `docs/schedule.md`: the long video and three Shorts on Saturday,
+4 Approves a week), and other projects' previews and notices come between them, so he scrolls the bot's history
+looking for the Approve buttons and cannot tell which he has already pressed.
+Fix: a command `/pending` (also in the bot's command menu) sends, at the bottom of the chat, every release
+still waiting for him (project reels, edits and replies in their approval state), oldest first: one line each
+(project, tag, title, `release_at` in Kyiv time, channels) with its own Approve button, then one question line
+"Approve?" (T42) and, when two or more wait, a button "Approve all N". A resent preview takes over
+`preview_message_id`, so a press on the old message is refused as stale ("this preview was sent again
+below"). Nothing waiting: "Nothing waits for your approval." After intake takes in two or more releases of one
+project in a run, it sends the same list once instead of leaving him to find each preview.
+Accept: tests: `/pending` lists only waiting releases, in order, with their buttons; "Approve all" approves
+exactly those listed (a release approved or changed since is skipped and named); a press on the superseded
+preview is refused; an empty list says so; intake with 3 new releases of history-en sends one list. Runbook:
+the command.
+
 ## Order
-T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39 -> T40 (asked by the producer) -> T41 -> T42 -> T43 (asked by the producer) -> T44 (found by history-en).
+T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39 -> T40 (asked by the producer) -> T41 -> T42 -> T43 (asked by the producer) -> T44 (found by history-en) -> T45 (found by history-en).
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.
