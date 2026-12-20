@@ -6,6 +6,7 @@ import subprocess
 from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
 from urllib.parse import quote
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -21,6 +22,7 @@ from postpilot.core.limits import (
 )
 from postpilot.core.networks import ACCOUNT_NETWORKS, network_of
 from postpilot.notify.handles import account_label
+from postpilot.notify.pending import send_pending
 from postpilot.notify.telegram import Notifier, TelegramError, tiktok_preview
 from postpilot.projects import (
     ACCOUNT_KEY,
@@ -639,15 +641,16 @@ def _intake(
     notify: Notifier,
     now: datetime,
     tiktok_creator: Callable[[], CreatorInfo | None] | None,
-) -> None:
+) -> bool:
+    """Take in one release; True when a preview now waits for his Approve."""
     fingerprint = _fingerprint(release)
     if is_edit(release.tag):
         edits = ProjectEditStore(store.conn)
         if edits.seen(project.key, release.tag, fingerprint):
-            return
+            return False
         try:
             data, _, edit_id = parse_manifest(release, project)
-            intake_edit(
+            return intake_edit(
                 release,
                 project,
                 projects,
@@ -660,14 +663,14 @@ def _intake(
             )
         except Rejected as error:
             _reject(store, notify, project, release.tag, fingerprint, error)
-        return
+        return False
     if is_reply(release.tag):
         replies = ProjectReplyStore(store.conn)
         if replies.seen(project.key, release.tag, fingerprint):
-            return
+            return False
         try:
             data, _, reply_id = parse_manifest(release, project)
-            intake_reply(
+            return intake_reply(
                 release,
                 project,
                 projects,
@@ -680,9 +683,9 @@ def _intake(
             )
         except Rejected as error:
             _reject(store, notify, project, release.tag, fingerprint, error)
-        return
+        return False
     if store.seen(project.key, release.tag, fingerprint):
-        return
+        return False
     try:
         item, photo = read_manifest(
             release, project, now, fingerprint, projects=projects
@@ -692,7 +695,7 @@ def _intake(
             if status == "refused":
                 raise Rejected(f"replacement refused: {reason}")
             if project.approval != "auto" and status not in {"new", "replaced"}:
-                return
+                return False
             targets = item.channels or project.channels
             item_id = store.preview_item_id(item)
             # The TikTok choice buttons serve only Volodymyr's own `tiktok` (T32c notes);
@@ -748,10 +751,12 @@ def _intake(
                     tiktok_details=tiktok_details,
                 )
                 store.set_preview_message(item_id, message_id)
+                return True
     except DownloadFailed:
         raise
     except Rejected as error:
         _reject(store, notify, project, release.tag, fingerprint, error)
+    return False
 
 
 def rejection_notice(project: Project, tag: str, error: Rejected) -> str:
@@ -791,10 +796,11 @@ def scan_projects(
     for project in projects:
         if not project.enabled or (only is not None and project.key != only):
             continue
+        previews = 0
         try:
             for release in _releases(project, client, token, now):
                 try:
-                    _intake(
+                    previews += _intake(
                         release, project, projects, store, notify, now, tiktok_creator
                     )
                 except DownloadFailed as error:
@@ -816,4 +822,27 @@ def scan_projects(
                 "Project %s scan failed (%s)", project.key, type(error).__name__
             )
             ok = False
+        if previews >= 2:
+            # T45: a batch of previews ends with one list of everything waiting for him.
+            try:
+                send_pending(
+                    notify.api,
+                    notify.chat_id,
+                    store.conn,
+                    projects,
+                    _tiktok_unchosen(store, tiktok_creator),
+                )
+            except TelegramError:
+                logger.warning("Project %s pending list failed", project.key)
+                ok = False
     return ok
+
+
+def _tiktok_unchosen(
+    store: ProjectItemStore,
+    tiktok_creator: Callable[[], CreatorInfo | None] | None,
+) -> Callable[[UUID], bool] | None:
+    if tiktok_creator is None:
+        return None
+    settings = TikTokSettingsStore(store.conn)
+    return lambda item_id: settings.get(item_id) is None
