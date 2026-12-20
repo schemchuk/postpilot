@@ -626,6 +626,13 @@ exactly those listed (a release approved or changed since is skipped and named);
 preview is refused; an empty list says so; intake with 3 new releases of history-en sends one list. Runbook:
 the command.
 
+**T46** (his word 2026-12-20, after "Ja" went out on LinkedIn and Threads on 2026-12-19). A
+Telegram message with fewer than 5 words is an answer to the bot, not a post: it is not translated
+or previewed, the bot answers "Not a post: ... Nothing was created.". Edits (Edit button) keep any
+length. Owner: claude-code. Reviewer: none. ADRs: none.
+Acceptance: "Yes", "Ja", "Так, давай" create no item and do not reach the model; 5 words do.
+Tests: `tests/sources/test_telegram.py`.
+
 ## Order
-T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39 -> T40 (asked by the producer) -> T41 -> T42 -> T43 (asked by the producer) -> T44 (found by history-en) -> T45 (found by history-en).
+T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39 -> T40 (asked by the producer) -> T41 -> T42 -> T43 (asked by the producer) -> T44 (found by history-en) -> T45 (found by history-en) -> T46.
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.

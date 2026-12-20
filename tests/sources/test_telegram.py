@@ -142,3 +142,25 @@ def test_long_preview_sends_both_complete_variants(repo):
     assert ua.endswith(original)
     assert de.endswith(f"{translation}\n\nApprove this post, edit it or skip it?")
     assert first_markup is None and second_markup is not None
+
+
+@pytest.mark.parametrize(
+    "text", ["Yes", "Ja", "Так, давай", "ок 👍", "Опублікуй це завтра зранку"]
+)
+def test_short_answers_are_not_posts(repo, text):
+    api, model = FakeTelegramApi(), FakeModel()
+    ApprovalHandler(
+        repo, api, USER, inbox=TelegramInbox(repo, api, model)
+    ).handle_update(message(text))
+    repo.create_inbox_item.assert_not_called()
+    assert not model.calls
+    [(chat, reply, markup)] = api.sent
+    assert chat == CHAT and reply.startswith("Not a post") and markup is None
+
+
+def test_five_words_are_a_post(repo):
+    api, model = FakeTelegramApi(), FakeModel()
+    TelegramInbox(repo, api, model).handle_text(
+        42, CHAT, "Сьогодні запустив нову версію бота"
+    )
+    repo.create_inbox_item.assert_called_once()
