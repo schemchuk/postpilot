@@ -228,14 +228,6 @@ class TelegramApi:
             payload["reply_markup"] = reply_markup
         self._request("editMessageText", **payload)
 
-    def set_my_commands(self, commands: list[tuple[str, str]]) -> None:
-        self._request(
-            "setMyCommands",
-            commands=[
-                {"command": name, "description": about} for name, about in commands
-            ],
-        )
-
     def answer_callback_query(self, id: str, text: str | None = None) -> None:
         payload = {} if text is None else {"text": text}
         self._request("answerCallbackQuery", callback_query_id=id, **payload)

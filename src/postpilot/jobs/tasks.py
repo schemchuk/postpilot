@@ -510,7 +510,6 @@ def poll_telegram(settings: Settings, conn: Connection[TupleRow]) -> None:
             stats=StatsStore(conn),
             threads_reply_client=threads_reply_client,
             drafter=ReplyDrafter(model) if model is not None else None,
-            projects=_load_projects,
         )
         drain_inbox(UpdateInbox(conn), handler, raise_errors=True)
 

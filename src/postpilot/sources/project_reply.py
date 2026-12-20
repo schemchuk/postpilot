@@ -123,8 +123,7 @@ def intake_reply(
     fingerprint: str,
     store: ProjectReplyStore,
     notify: Notifier,
-) -> bool:
-    """True when a preview now waits for his Approve."""
+) -> None:
     reply = read_reply(release, project, data, reply_id, now, fingerprint, store)
     with store.conn.transaction():
         status, reply_uuid = store.save(reply)
@@ -133,15 +132,14 @@ def intake_reply(
                 "replacement refused: the reply was already posted, skipped or deleted"
             )
         if status == "unchanged":
-            return False
+            return
         assert reply_uuid is not None
         notice = reply_notice(project, reply, status, store, projects)
         if project.approval == "auto":
             notify.send_alert(notice)
-            return False
+            return
         message_id = notify.send_reply_preview(reply_uuid, notice)
         store.set_preview_message(reply_uuid, message_id)
-        return True
 
 
 def is_reply(tag: str) -> bool:

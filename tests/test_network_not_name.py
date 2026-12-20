@@ -19,7 +19,6 @@ EXEMPT_DIRS = ("channels/", "tokens/", "video/")
 OWN_ACCOUNT = {
     ("sources/project_release.py", 'item.kind == "reel" and "tiktok" in targets'),
     ("sources/project_release.py", 'if channel == "youtube"'),
-    ("notify/pending.py", 'and "tiktok" in targets'),
     ("jobs/tasks.py", 'if label == "tiktok" else'),
     ("jobs/tasks.py", 'if account.name != "youtube" and is_paused'),
     ("jobs/tasks.py", 'if provider == "tiktok" and status == "missing"'),

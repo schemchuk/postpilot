@@ -162,8 +162,7 @@ def intake_edit(
     fingerprint: str,
     store: ProjectEditStore,
     notify: Notifier,
-) -> bool:
-    """True when a preview now waits for his Approve."""
+) -> None:
     edit, cover = read_edit(
         release, project, projects, data, edit_id, now, fingerprint, store
     )
@@ -174,15 +173,14 @@ def intake_edit(
                 "replacement refused: the edit was already applied or skipped"
             )
         if status == "unchanged":
-            return False
+            return
         assert edit_uuid is not None
         notice = edit_notice(project, edit, status, store, projects)
         if project.approval == "auto":
             notify.send_alert(notice, photo=cover)
-            return False
+            return
         message_id = notify.send_edit_preview(edit_uuid, cover, notice)
         store.set_preview_message(edit_uuid, message_id)
-        return True
 
 
 def is_edit(tag: str) -> bool:
