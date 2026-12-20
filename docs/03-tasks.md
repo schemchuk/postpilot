@@ -588,6 +588,27 @@ Not yet: the handle and token of `youtube-hearsay` (after he opens the channel, 
 of `tiktok-hearsay`, the first English release (history-en T10). An `edit` release (ADR 029) for an
 English account still reads the German files.
 
+**T44** (found by history-en in its T10, 2026-12-20; his word: write it). An explicit `channels` list for a
+project whose allowlist holds accounts. Owner Claude, reviewer Claude (self-review).
+`reel/ep001` of history-en was rejected at intake on 2026-12-19 19:31 UTC with "channels contains an unknown
+channel": its manifest named `"channels": ["youtube-hearsay"]`. `_channels`
+(`src/postpilot/sources/project_release.py`) accepts only the logical names of `CHANNEL_NAMES` (`youtube`,
+`tiktok`, ...) and then requires the name in `project.channels`, while history-en's allowlist holds the
+account keys `youtube-hearsay` and `tiktok-hearsay` (T43). So for such a project no explicit list can pass:
+an account key is unknown, a logical name is outside the allowlist. history-en now leaves `channels` out
+(all project channels; a long reel keeps YouTube), which works but cannot pick one account, e.g. a Short
+for YouTube only. Also: he did not notice the rejection and waited for the Approve buttons; the rejection
+notice should be plain to him.
+Fix: a manifest channel may be an account key of the project's allowlist (validated against `ACCOUNT_KEY`
+and the allowlist) or a logical name whose accounts in the allowlist are taken (`youtube` -> every
+`youtube-*` account of the project); unknown and duplicate names are still rejected. Publishing contract:
+the channel table says that a project with accounts may name them.
+Accept: tests in `tests/sources/test_project_release.py`: history-en with `["youtube-hearsay"]` is taken in
+for that account only; `["youtube"]` takes every YouTube account of the project; `["tiktok-other"]` (not in
+the allowlist) and an unknown name are rejected with the reason; a project without accounts behaves as
+before; the rejection notice in Telegram names the release, the reason and that nothing waits for approval.
+Contract updated.
+
 ## Order
-T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39 -> T40 (asked by the producer) -> T41 -> T42 -> T43 (asked by the producer).
+T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39 -> T40 (asked by the producer) -> T41 -> T42 -> T43 (asked by the producer) -> T44 (found by history-en).
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.
