@@ -23,6 +23,7 @@ from postpilot.engagement.threads import (
     ThreadsReplyPermissionError,
     UncertainThreadsReply,
 )
+from postpilot.notify import pending
 from postpilot.notify.renewal import RenewalHandler
 from postpilot.notify.telegram import (
     TIKTOK_PRIVACY,
@@ -35,6 +36,7 @@ from postpilot.notify.telegram import (
     tiktok_button_label,
     video_preview_markup,
 )
+from postpilot.projects import Projects
 from postpilot.sources.github import GitHubClient, GitHubError
 from postpilot.sources.own_video import OwnVideoInbox
 from postpilot.sources.series import (
@@ -126,7 +128,9 @@ class ApprovalHandler:
         drafter: ReplyDrafter | None = None,
         stats: StatsStore | None = None,
         threads_reply_client: Callable[[], ThreadsReplyClient | None] | None = None,
+        projects: Callable[[], Projects] = Projects,
     ) -> None:
+        self.projects = projects
         self.advice_chat_id: int | None = None
         self.recovered_regenerations = recovered_regenerations or set()
         self.series = series
@@ -175,6 +179,10 @@ class ApprovalHandler:
                         format_stats(self.stats.read(datetime.now(UTC))),
                         parse_mode="HTML",
                     )
+                return
+            if re.match(r"^/pending(?:@[a-zA-Z0-9_]+)?(?:\s|$)", event["text"]):
+                if type(chat_id) is int:
+                    self.send_pending(chat_id)
                 return
             if match := _PROFILE_COMMAND.match(event["text"]):
                 if type(chat_id) is int:
@@ -374,6 +382,12 @@ class ApprovalHandler:
         if not isinstance(data, str) or not isinstance(callback_id, str):
             return
         action, _, raw_id = data.rpartition(":")
+        if action == pending.ALL_ACTION or any(
+            action.startswith(prefix) and action.removeprefix(prefix) in {"p", "e", "r"}
+            for prefix in (pending.ROW_PREFIX, pending.REJECT_PREFIX)
+        ):
+            self._handle_pending(action, raw_id, event, sender, callback_id)
+            return
         intake_action = (
             action.removeprefix("own:intake:")
             if action.startswith("own:intake:")
@@ -493,7 +507,7 @@ class ApprovalHandler:
             label = (
                 ("Reply approved" if approve else "Reply rejected")
                 if changed
-                else "Already handled"
+                else self._refused("r", item_id, message_id)
             )
             send_callback_result(self.api, chat_id, message_id, label)
             if changed:
@@ -517,7 +531,7 @@ class ApprovalHandler:
             label = (
                 ("Edit approved" if approve else "Edit rejected")
                 if changed
-                else "Already handled"
+                else self._refused("e", item_id, message_id)
             )
             send_callback_result(self.api, chat_id, message_id, label)
             if changed:
@@ -544,7 +558,7 @@ class ApprovalHandler:
             label = (
                 ("Project approved" if approve else "Project rejected")
                 if changed
-                else "Already handled"
+                else self._refused("p", item_id, message_id)
             )
             send_callback_result(self.api, chat_id, message_id, label)
             if changed:
@@ -722,6 +736,101 @@ class ApprovalHandler:
                 _reply(self.api.edit_message_text, chat_id, message_id, label)
         if action == "regen" and self.on_regenerate is not None:
             self.on_regenerate(item_id)
+
+    def _refused(self, kind: pending.Kind, id: UUID, message_id: int) -> str:
+        assert self.project_store is not None
+        if pending.resent(self.project_store.conn, kind, id, message_id):
+            return pending.RESENT
+        return "Already handled"
+
+    def send_pending(self, chat_id: int) -> None:
+        """T45: /pending, every release waiting for him at the bottom of the chat."""
+        if self.project_store is None:
+            return
+        settings = self.tiktok_settings
+        try:
+            pending.send_pending(
+                self.api,
+                chat_id,
+                self.project_store.conn,
+                self.projects(),
+                None if settings is None else lambda id: settings.get(id) is None,
+            )
+        except TelegramError:
+            _LOG.warning("Telegram pending list failed")
+
+    def _resolve_listed(
+        self, kind: pending.Kind, id: UUID, message_id: int, sender: int, approve: bool
+    ) -> bool:
+        assert self.project_store is not None
+        conn = self.project_store.conn
+        if kind == "p":
+            return self.project_store.resolve_preview(id, message_id, sender, approve)
+        store = ProjectEditStore(conn) if kind == "e" else ProjectReplyStore(conn)
+        return store.resolve_preview(id, message_id, sender, approve)
+
+    def _handle_pending(
+        self,
+        action: str,
+        raw_id: str,
+        event: dict[str, Any],
+        sender: int,
+        callback_id: str,
+    ) -> None:
+        message = _object(event.get("message"))
+        chat_id = _object(message.get("chat")).get("id")
+        message_id = message.get("message_id")
+        if (
+            self.project_store is None
+            or chat_id != self.allowed_user_id
+            or type(chat_id) is not int
+            or type(message_id) is not int
+        ):
+            return
+        keyboard = _object(message.get("reply_markup")).get("inline_keyboard", [])
+        rows = pending.listed(keyboard)
+        if action == pending.ALL_ACTION:
+            chosen = rows
+        else:
+            try:
+                id = UUID(raw_id)
+            except ValueError:
+                return
+            chosen = [row for row in rows if row[1] == id]
+            if not chosen:
+                _reply(self.api.answer_callback_query, callback_id, "Already handled")
+                return
+        approve = not action.startswith(pending.REJECT_PREFIX)
+        approved, skipped = [], []
+        for kind, id, label in chosen:
+            tag = label.removeprefix("Approve ")
+            if self._resolve_listed(kind, id, message_id, sender, approve):
+                approved.append(tag)
+            else:
+                skipped.append(tag)
+        if action != pending.ALL_ACTION:
+            done = "Approved" if approve else "Rejected"
+            _reply(
+                self.api.answer_callback_query,
+                callback_id,
+                f"{done} {approved[0]}"
+                if approved
+                else f"{skipped[0]}: handled or changed since this list",
+            )
+        else:
+            _reply(self.api.answer_callback_query, callback_id, "OK")
+            lines = [f"Approved {len(approved)}: {', '.join(approved) or '-'}"]
+            if skipped:
+                lines.append(
+                    f"Skipped, handled or changed since this list: {', '.join(skipped)}"
+                )
+            send_callback_result(self.api, chat_id, message_id, "\n".join(lines))
+        _reply(
+            self.api.edit_message_reply_markup,
+            chat_id,
+            message_id,
+            pending.keyboard_without(keyboard, {id for _, id, _ in chosen}),
+        )
 
     def _needs_tiktok_privacy(
         self, item_id: UUID, keyboard: KeyboardRows, callback_id: str

@@ -6,6 +6,12 @@ import pytest
 from postpilot.notify.approval import ApprovalHandler
 
 
+@pytest.fixture(autouse=True)
+def not_resent(monkeypatch):
+    """A refused press is on a preview no list has taken over (T45 tests that case)."""
+    monkeypatch.setattr("postpilot.notify.pending.resent", lambda *args: False)
+
+
 @pytest.mark.parametrize(
     ("action", "approve"), [("papprove", True), ("preject", False)]
 )

@@ -168,6 +168,22 @@ Send `/stats` in Telegram to see 30-day engagement and publication counts, short
 click totals and recent clicks, and the latest GitHub traffic snapshot. The
 `poll-telegram` job answers this command.
 
+### Releases waiting for approval (`/pending`, T45)
+
+Send `/pending` to get every project release that still waits for an Approve (reels,
+edits and replies of `tap` projects) as one message at the bottom of the chat, oldest
+release time first: project, tag, title, release time in Kyiv time, channels. Each line has
+**Approve** and **Reject**; with two or more there is **Approve all N**. The list takes
+over those previews: a press on the old preview answers "This preview was sent again
+below". A release changed or handled since the list was sent is skipped and named. A reel
+for the own `tiktok` account whose privacy is not chosen yet is listed without buttons and
+is approved on its preview. At most 20 releases are listed; send `/pending` again after
+them. When `project-intake` takes in two or more previews of one project in a run, it
+sends the same list once.
+
+The command is in the bot's menu (the `/` button). Set the menu after a change to
+`BOT_COMMANDS` in `src/postpilot/cli.py`: `uv run postpilot set-bot-commands`.
+
 ### Reply to comments from Telegram
 
 Tap **Send** on a Threads comment to approve and publish the displayed reply.
