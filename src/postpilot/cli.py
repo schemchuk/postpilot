@@ -21,7 +21,7 @@ from postpilot.core.limits import LINKEDIN_TEXT_LIMIT
 from postpilot.core.states import IllegalTransition
 from postpilot.jobs import tasks
 from postpilot.jobs.runner import run_job
-from postpilot.notify.telegram import Notifier, TelegramApi
+from postpilot.notify.telegram import Notifier, TelegramApi, TelegramError
 from postpilot.projects import Projects, ProjectsConfigError
 from postpilot.sources.project_release import scan_projects
 from postpilot.sources.series import ActiveSeriesExists, SeriesStore
@@ -59,7 +59,16 @@ _COMMANDS = (
     "youtube-import-token",
     "tiktok-import-token",
     "tiktok-sandbox-check",
+    "set-bot-commands",
 )
+# T45: the bot's command menu (the "/" button in Telegram).
+BOT_COMMANDS = [
+    ("pending", "Releases waiting for your approval"),
+    ("stats", "Engagement and publications, 30 days"),
+    ("advise", "LinkedIn profile advice"),
+    ("profile", "Show the saved profile"),
+    ("series", "The active post series"),
+]
 
 
 def _with_database(
@@ -230,6 +239,15 @@ def main(argv: list[str] | None = None) -> int:
             tasks.validate_video_settings(settings)
     except ConfigError as error:
         parser.error(str(error))
+
+    if args.command == "set-bot-commands":
+        try:
+            TelegramApi(settings.telegram_bot_token).set_my_commands(BOT_COMMANDS)
+        except TelegramError as error:
+            print(error, file=sys.stderr)
+            return 1
+        print(f"set-bot-commands: {len(BOT_COMMANDS)} commands")
+        return 0
 
     if args.command == "project-intake":
         result = 1
