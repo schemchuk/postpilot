@@ -48,7 +48,7 @@ exactly the keys below. Duplicate keys and unknown keys are rejected.
 | `id` | Yes | String. Must match the tag suffix and follow the ID rules above. |
 | `release_at` | Yes | ISO 8601 datetime string with uppercase `T` and an explicit UTC offset. Use `Z` or an offset like `+01:00`. The parser also accepts signed hour-only and compact offsets. |
 | `ai` | Yes | JSON boolean `true` or `false`. Set it to `true` for AI-generated media. |
-| `channels` | No | Non-empty array of distinct channel name strings. Each must be allowed by the project and supported for the kind. If omitted, all project channels supported for the kind are selected. |
+| `channels` | No | Non-empty array of distinct channel name strings. Each must be allowed by the project and supported for the kind. If omitted, all project channels supported for the kind are selected. A project whose allowlist holds accounts may name them (see the channel table below). |
 | `format` | No | Reel only. `"short"` (the default) or `"long"`: a YouTube video, not a Short. See "Long videos on YouTube" below. |
 
 Required fields have no defaults. At intake, `release_at` may be up to 6 hours
@@ -59,6 +59,14 @@ intake run's clock. Telegram shows the scheduled time in Berlin time.
 | --- | --- |
 | `reel` | `linkedin-de`, `threads`, `instagram`, `facebook`, `youtube`, `tiktok` |
 | `post` | `linkedin-de`, `threads` |
+
+A project whose allowlist holds accounts (ADR 027), such as `youtube-hearsay`,
+may name an account key of its allowlist in a reel's `channels`: the reel goes
+to that account only. A logical name the allowlist does not hold takes every
+account of that network in the allowlist (`youtube` takes each `youtube-*`
+account); a logical name the allowlist holds stays that one channel. An account
+outside the allowlist, an unknown name and a channel named twice (also through
+a logical name) reject the release with the reason.
 
 Paused channels are unavailable. LinkedIn UA is paused. Instagram and Facebook
 publish Reels in Ukrainian (see below). YouTube publishes Shorts, or a regular video for `"format": "long"`. TikTok sends a draft to the TikTok

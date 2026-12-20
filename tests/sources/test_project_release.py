@@ -12,6 +12,7 @@ from postpilot.core.tiktok import TikTokSelection
 from postpilot.notify.telegram import Notifier, TelegramApi
 from postpilot.projects import Account, Project, Projects
 from postpilot.sources.project_release import (
+    _channels,
     _english,
     _notice,
     _releases,
@@ -623,6 +624,9 @@ def test_scan_rejection_fingerprint_is_saved_and_notified_once():
     assert notify.send_alert.call_args.args[0].startswith(
         f"Project {PROJECT.key} {TAG} rejected:"
     )
+    # T44: the notice says plainly that nothing waits for his approval.
+    notice = notify.send_alert.call_args.args[0]
+    assert "nothing waits for your approval" in notice
 
 
 @pytest.mark.parametrize(
@@ -1527,3 +1531,52 @@ def test_long_english_video_goes_to_youtube_hearsay_only():
     reel, _ = load_en(english_files(LONG), EN_ONLY, duration=600)
     assert reel.long and reel.channels == ("youtube-hearsay",)
     assert reel.long_skipped == ("tiktok-hearsay",)
+
+
+# T44 (found by history-en T10): a project whose allowlist holds accounts may name them.
+def test_an_account_key_takes_that_account_only():
+    reel, _ = load_en(
+        english_files(MANIFEST | {"channels": ["youtube-hearsay"]}), EN_ONLY
+    )
+    assert reel.channels == ("youtube-hearsay",)
+
+
+def test_a_logical_name_takes_every_account_of_its_network():
+    project = replace(
+        EN_ONLY, channels=("youtube-hearsay", "youtube-plitkivtsi", "tiktok-hearsay")
+    )
+    assert _channels(["youtube"], project, "reel") == (
+        "youtube-hearsay",
+        "youtube-plitkivtsi",
+    )
+    reel, _ = load_en(english_files(MANIFEST | {"channels": ["youtube"]}), EN_ONLY)
+    assert reel.channels == ("youtube-hearsay",)
+
+
+def test_a_logical_name_in_the_allowlist_stays_that_channel():
+    reel, _ = load_en(
+        english_files(MANIFEST | {"channels": ["youtube"]}, de=True), EN_MIXED
+    )
+    assert reel.channels == ("youtube",)
+
+
+@pytest.mark.parametrize(
+    ("channels", "error"),
+    [
+        (["tiktok-other"], "channel tiktok-other is outside the project's allowlist"),
+        (["instagram"], "channel instagram is outside the project's allowlist"),
+        (["hearsay"], "unknown channel hearsay"),
+        (["youtube", "youtube-hearsay"], "duplicate channel youtube-hearsay"),
+        (["youtube-hearsay", "youtube-hearsay"], "duplicate channel youtube-hearsay"),
+    ],
+)
+def test_account_channels_reject_with_the_reason(channels, error):
+    with pytest.raises(Rejected, match=error):
+        load_en(english_files(MANIFEST | {"channels": channels}), EN_ONLY)
+
+
+def test_a_project_without_accounts_behaves_as_before():
+    reel, _ = load(release_files(MANIFEST | {"channels": ["threads"]}))
+    assert reel.channels == ("threads",)
+    with pytest.raises(Rejected, match="outside the project's allowlist"):
+        load(release_files(MANIFEST | {"channels": ["youtube-hearsay"]}))
