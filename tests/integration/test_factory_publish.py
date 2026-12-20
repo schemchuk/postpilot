@@ -348,8 +348,8 @@ def test_scan_refuses_changed_assets_for_published_reel(repo, conn, monkeypatch)
     revision += 1
     files["video.mp4"] = b"changed mp4"
     scan()
-    notify.send_alert.assert_called_with(
-        f"Project {project.key} {tag} rejected: replacement refused: publishing has already started"
+    assert notify.send_alert.call_args.args[0].startswith(
+        f"Project {project.key} {tag} rejected: replacement refused: publishing has already started\n"
     )
     assert store.get_by_item(item_id) == original
     assert item_id not in store.list_due_item_ids(NOW)

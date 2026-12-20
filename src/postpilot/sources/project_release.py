@@ -19,10 +19,16 @@ from postpilot.core.limits import (
     REELS_MIN_DURATION,
     SHORTS_MAX_DURATION,
 )
-from postpilot.core.networks import network_of
+from postpilot.core.networks import ACCOUNT_NETWORKS, network_of
 from postpilot.notify.handles import account_label
 from postpilot.notify.telegram import Notifier, TelegramError, tiktok_preview
-from postpilot.projects import CHANNEL_NAMES, POST_CHANNELS, Project, Projects
+from postpilot.projects import (
+    ACCOUNT_KEY,
+    CHANNEL_NAMES,
+    POST_CHANNELS,
+    Project,
+    Projects,
+)
 from postpilot.sources.project_edit import intake_edit, is_edit
 from postpilot.sources.project_reply import intake_reply, is_reply
 from postpilot.sources.release_assets import (
@@ -85,24 +91,40 @@ def _check_duration(name: str, duration: float, long: bool) -> None:
 
 
 def _channels(value: object, project: Project, kind: str) -> tuple[str, ...]:
+    """The channels a manifest names (T44): a logical name (``youtube``) or an account
+    key of the project's allowlist (``youtube-hearsay``). A logical name the allowlist
+    does not hold takes every account of its network the allowlist holds."""
     if not isinstance(value, list) or not value:
         raise Rejected("channels must be a non-empty list")
-    names: set[str] = set()
+    named: set[str] = set()
+    picked: set[str] = set()
     for name in value:
         if isinstance(name, str) and (
             is_paused(name) or any(map(is_paused, CHANNEL_NAMES.get(name, ())))
         ):
             raise Rejected(f"channel {name} is paused")
-        if not isinstance(name, str) or name not in CHANNEL_NAMES:
+        if not isinstance(name, str):
             raise Rejected("channels contains an unknown channel")
+        if name not in CHANNEL_NAMES and not ACCOUNT_KEY.fullmatch(name):
+            raise Rejected(f"channels contains an unknown channel {name[:40]}")
         if kind == "post" and name not in POST_CHANNELS:
             raise Rejected(f"channel {name} is not supported for post releases")
-        if name not in project.channels:
-            raise Rejected(f"channel {name} is outside the project's allowlist")
-        if name in names:
+        if name in named:
             raise Rejected(f"duplicate channel {name}")
-        names.add(name)
-    return tuple(sorted(names))
+        named.add(name)
+        if name in project.channels:
+            names: tuple[str, ...] = (name,)
+        elif name in ACCOUNT_NETWORKS:
+            names = tuple(c for c in project.channels if network_of(c) == name)
+        else:
+            names = ()
+        if not names:
+            raise Rejected(f"channel {name} is outside the project's allowlist")
+        for channel in names:
+            if channel in picked:
+                raise Rejected(f"duplicate channel {channel}")
+            picked.add(channel)
+    return tuple(sorted(picked))
 
 
 def _read_reel(
@@ -732,6 +754,15 @@ def _intake(
         _reject(store, notify, project, release.tag, fingerprint, error)
 
 
+def rejection_notice(project: Project, tag: str, error: Rejected) -> str:
+    """T44: plain to him that the release was not taken in and nothing waits for him."""
+    return (
+        f"Project {project.key} {tag} rejected: {error}\n"
+        "Not taken in: no preview, nothing waits for your approval. "
+        "The project fixes the release and publishes it again."
+    )
+
+
 def _reject(
     store: ProjectItemStore,
     notify: Notifier,
@@ -742,7 +773,7 @@ def _reject(
 ) -> None:
     with store.conn.transaction():
         if store.record_rejection(project.key, tag, fingerprint, str(error)):
-            notify.send_alert(f"Project {project.key} {tag} rejected: {error}")
+            notify.send_alert(rejection_notice(project, tag, error))
 
 
 def scan_projects(
