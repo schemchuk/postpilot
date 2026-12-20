@@ -43,30 +43,18 @@ def test_render_lists_each_release_with_its_button_and_asks():
         "1. history-en reel/ep001 · The salt road · Sat 19.12 10:00 Kyiv · "
         "youtube-hearsay, tiktok-hearsay"
     )
-    assert lines[-1] == "Approve?" and asks_clearly(text, markup)
-    assert markup == {
-        "inline_keyboard": [
-            [
-                {
-                    "text": "Approve reel/ep001",
-                    "callback_data": f"lstp:{releases[0].uuid}",
-                }
-            ],
-            [
-                {
-                    "text": "Approve edit/ep001-1",
-                    "callback_data": f"lste:{releases[1].uuid}",
-                }
-            ],
-            [
-                {
-                    "text": "Approve reply/ep001-c1",
-                    "callback_data": f"lstr:{releases[2].uuid}",
-                }
-            ],
-            [{"text": "Approve all 3", "callback_data": "lstall:0"}],
-        ]
-    }
+    assert lines[-1] == "Approve or reject?" and asks_clearly(text, markup)
+    rows = markup["inline_keyboard"]
+    assert [[button["text"] for button in row] for row in rows] == [
+        ["Approve reel/ep001", "Reject"],
+        ["Approve edit/ep001-1", "Reject"],
+        ["Approve reply/ep001-c1", "Reject"],
+        ["Approve all 3"],
+    ]
+    assert [[button["callback_data"] for button in row] for row in rows[:3]] == [
+        [f"lst{r.kind}:{r.uuid}", f"lsx{r.kind}:{r.uuid}"] for r in releases
+    ]
+    assert rows[3][0]["callback_data"] == "lstall:0"
     assert all(
         len(button["callback_data"].encode()) <= 64
         for row in markup["inline_keyboard"]
@@ -83,7 +71,7 @@ def test_render_one_release_has_no_approve_all_and_empty_says_so():
 def test_render_caps_a_long_list():
     text, markup = pending.render([release(tag=f"reel/{n}") for n in range(35)])
     assert len(markup["inline_keyboard"]) == pending.MAX_LISTED + 1
-    assert "…and 5 more" in text
+    assert "…and 15 more" in text
     assert len(text) < 4096
 
 
@@ -171,7 +159,24 @@ def test_a_row_approves_its_release_from_the_list_message(stores):
         "Approve reply/x",
         "Approve all 2",
     ]
+    assert left["inline_keyboard"][0][1]["text"] == "Reject"
     api.send_message.assert_not_called()
+
+
+def test_reject_on_a_row_rejects_only_that_release(stores):
+    _, _, replies = stores
+    waiting = [release(), release("r", "reply/x")]
+    keyboard = pending.render(waiting)[1]["inline_keyboard"]
+    replies.resolve_preview.return_value = True
+    api = Mock()
+    handler = ApprovalHandler(Mock(), api, OWNER, project_store=Mock())
+    callback(handler, f"lsxr:{waiting[1].uuid}", keyboard)
+    replies.resolve_preview.assert_called_once_with(waiting[1].uuid, 50, OWNER, False)
+    api.answer_callback_query.assert_called_once_with("callback", "Rejected reply/x")
+    left = api.edit_message_reply_markup.call_args.args[2]["inline_keyboard"]
+    assert [[b["text"] for b in row] for row in left] == [
+        ["Approve reel/ep001", "Reject"]
+    ]
 
 
 def test_a_row_changed_since_the_list_is_refused_and_dropped(stores):
@@ -183,7 +188,7 @@ def test_a_row_changed_since_the_list_is_refused_and_dropped(stores):
     handler = ApprovalHandler(Mock(), api, OWNER, project_store=Mock())
     callback(handler, f"lste:{waiting[0].uuid}", keyboard)
     api.answer_callback_query.assert_called_once_with(
-        "callback", "edit/ep001-1: approved or changed since this list"
+        "callback", "edit/ep001-1: handled or changed since this list"
     )
     left = api.edit_message_reply_markup.call_args.args[2]["inline_keyboard"]
     assert [row[0]["text"] for row in left] == ["Approve reel/ep001"]
@@ -204,7 +209,7 @@ def test_approve_all_approves_exactly_the_listed_and_names_the_skipped(stores):
     edits.resolve_preview.assert_called_once_with(waiting[1].uuid, 50, OWNER, True)
     replies.resolve_preview.assert_called_once_with(waiting[2].uuid, 50, OWNER, True)
     assert api.send_message.call_args.args[1] == (
-        "Approved 1: edit/b\nSkipped, approved or changed since this list: reply/c"
+        "Approved 1: edit/b\nSkipped, handled or changed since this list: reply/c"
     )
     api.edit_message_reply_markup.assert_called_once_with(
         OWNER, 50, {"inline_keyboard": []}

@@ -27,9 +27,10 @@ type Kind = Literal["p", "e", "r"]
 
 KYIV = ZoneInfo("Europe/Kyiv")
 # Telegram caps a message at 4096 characters and a keyboard at 100 buttons.
-MAX_LISTED = 30
+MAX_LISTED = 20
 TITLE_LIMIT = 60
 ROW_PREFIX = "lst"
+REJECT_PREFIX = "lsx"
 ALL_ACTION = "lstall"
 NOTHING_WAITS = "Nothing waits for your approval."
 RESENT = "This preview was sent again below: use the list there"
@@ -146,6 +147,22 @@ def button_label(release: PendingRelease) -> str:
     return f"Approve {release.tag}"
 
 
+def _row(kind: str, uuid: UUID, label: str) -> list[dict[str, str]]:
+    """Approve and Reject: the list replaces the preview, so it carries both answers."""
+    return [
+        {"text": label, "callback_data": f"{ROW_PREFIX}{kind}:{uuid}"},
+        {"text": "Reject", "callback_data": f"{REJECT_PREFIX}{kind}:{uuid}"},
+    ]
+
+
+def _with_all(rows: list[list[dict[str, str]]]) -> list[list[dict[str, str]]]:
+    if len(rows) >= 2:
+        rows.append(
+            [{"text": f"Approve all {len(rows)}", "callback_data": f"{ALL_ACTION}:0"}]
+        )
+    return rows
+
+
 def render(releases: Sequence[PendingRelease]) -> tuple[str, dict[str, Any] | None]:
     """The list message and its keyboard; no keyboard when nothing waits."""
     if not releases:
@@ -161,14 +178,7 @@ def render(releases: Sequence[PendingRelease]) -> tuple[str, dict[str, Any] | No
         if release.needs_tiktok:
             line += " · choose who sees it on TikTok on its preview first"
         else:
-            rows.append(
-                [
-                    {
-                        "text": button_label(release),
-                        "callback_data": f"{ROW_PREFIX}{release.kind}:{release.uuid}",
-                    }
-                ]
-            )
+            rows.append(_row(release.kind, release.uuid, button_label(release)))
         lines.append(line)
     if len(releases) > len(shown):
         lines.append(
@@ -176,11 +186,9 @@ def render(releases: Sequence[PendingRelease]) -> tuple[str, dict[str, Any] | No
         )
     if not rows:
         return "\n".join(lines), None
-    if len(rows) >= 2:
-        rows.append(
-            [{"text": f"Approve all {len(rows)}", "callback_data": f"{ALL_ACTION}:0"}]
-        )
-    return ask("\n".join(lines), "Approve?"), {"inline_keyboard": rows}
+    return ask("\n".join(lines), "Approve or reject?"), {
+        "inline_keyboard": _with_all(rows)
+    }
 
 
 def take_over(
@@ -255,12 +263,8 @@ def keyboard_without(
 ) -> dict[str, Any]:
     """The list's keyboard after some releases were handled; "Approve all" recounted."""
     rows = [
-        [{"text": label, "callback_data": f"{ROW_PREFIX}{kind}:{uuid}"}]
+        _row(kind, uuid, label)
         for kind, uuid, label in listed(keyboard)
         if uuid not in gone
     ]
-    if len(rows) >= 2:
-        rows.append(
-            [{"text": f"Approve all {len(rows)}", "callback_data": f"{ALL_ACTION}:0"}]
-        )
-    return {"inline_keyboard": rows}
+    return {"inline_keyboard": _with_all(rows)}

@@ -382,9 +382,9 @@ class ApprovalHandler:
         if not isinstance(data, str) or not isinstance(callback_id, str):
             return
         action, _, raw_id = data.rpartition(":")
-        if action == pending.ALL_ACTION or (
-            action.startswith(pending.ROW_PREFIX)
-            and action.removeprefix(pending.ROW_PREFIX) in {"p", "e", "r"}
+        if action == pending.ALL_ACTION or any(
+            action.startswith(prefix) and action.removeprefix(prefix) in {"p", "e", "r"}
+            for prefix in (pending.ROW_PREFIX, pending.REJECT_PREFIX)
         ):
             self._handle_pending(action, raw_id, event, sender, callback_id)
             return
@@ -759,16 +759,15 @@ class ApprovalHandler:
         except TelegramError:
             _LOG.warning("Telegram pending list failed")
 
-    def _approve_listed(
-        self, kind: pending.Kind, id: UUID, message_id: int, sender: int
+    def _resolve_listed(
+        self, kind: pending.Kind, id: UUID, message_id: int, sender: int, approve: bool
     ) -> bool:
         assert self.project_store is not None
         conn = self.project_store.conn
         if kind == "p":
-            return self.project_store.resolve_preview(id, message_id, sender, True)
-        if kind == "e":
-            return ProjectEditStore(conn).resolve_preview(id, message_id, sender, True)
-        return ProjectReplyStore(conn).resolve_preview(id, message_id, sender, True)
+            return self.project_store.resolve_preview(id, message_id, sender, approve)
+        store = ProjectEditStore(conn) if kind == "e" else ProjectReplyStore(conn)
+        return store.resolve_preview(id, message_id, sender, approve)
 
     def _handle_pending(
         self,
@@ -801,27 +800,29 @@ class ApprovalHandler:
             if not chosen:
                 _reply(self.api.answer_callback_query, callback_id, "Already handled")
                 return
+        approve = not action.startswith(pending.REJECT_PREFIX)
         approved, skipped = [], []
         for kind, id, label in chosen:
             tag = label.removeprefix("Approve ")
-            if self._approve_listed(kind, id, message_id, sender):
+            if self._resolve_listed(kind, id, message_id, sender, approve):
                 approved.append(tag)
             else:
                 skipped.append(tag)
         if action != pending.ALL_ACTION:
+            done = "Approved" if approve else "Rejected"
             _reply(
                 self.api.answer_callback_query,
                 callback_id,
-                f"Approved {approved[0]}"
+                f"{done} {approved[0]}"
                 if approved
-                else f"{skipped[0]}: approved or changed since this list",
+                else f"{skipped[0]}: handled or changed since this list",
             )
         else:
             _reply(self.api.answer_callback_query, callback_id, "OK")
             lines = [f"Approved {len(approved)}: {', '.join(approved) or '-'}"]
             if skipped:
                 lines.append(
-                    f"Skipped, approved or changed since this list: {', '.join(skipped)}"
+                    f"Skipped, handled or changed since this list: {', '.join(skipped)}"
                 )
             send_callback_result(self.api, chat_id, message_id, "\n".join(lines))
         _reply(

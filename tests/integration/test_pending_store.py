@@ -124,7 +124,10 @@ def test_a_tiktok_release_without_privacy_keeps_its_preview(conn):
     assert "choose who sees it on TikTok on its preview first" in text
     assert markup == {
         "inline_keyboard": [
-            [{"text": "Approve reel/ep011", "callback_data": f"lstp:{other}"}]
+            [
+                {"text": "Approve reel/ep011", "callback_data": f"lstp:{other}"},
+                {"text": "Reject", "callback_data": f"lsxp:{other}"},
+            ]
         ]
     }
     assert items.resolve_preview(item_id, 20, 11, True)
