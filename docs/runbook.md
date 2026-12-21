@@ -440,9 +440,9 @@ category Productivity, icon `docs/img/postpilot-icon-1024.png`.
   the page shows `/renew <code> <state>`), Content Posting API with Direct Post on.
   Scopes `user.info.basic`, `video.publish`, `video.upload`. No pull_by_url domain;
   uploads use FILE_UPLOAD.
-- Production: Draft, not submitted. Review text is in place; the demo video is a
-  3-second placeholder that must be replaced by a real sandbox recording before
-  "Submit for review". `.env`: `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`.
+- Production: submitted 2026-12-02, NOT APPROVED 2026-12-21 (personal use; website
+  not on an own domain). Not resubmitted: TikTok stays in `draft` mode (ADR 026
+  amendment 2026-12-21). `.env`: `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`.
 - Sandbox `postpilot-test` (cloned from the draft), target user
   `volodymyr.shemchuk`. `.env`: `TIKTOK_SANDBOX_CLIENT_KEY`,
   `TIKTOK_SANDBOX_CLIENT_SECRET`, `TIKTOK_SANDBOX_REFRESH_TOKEN` (365 days; access

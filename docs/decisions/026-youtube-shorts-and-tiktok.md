@@ -143,3 +143,16 @@ remote status (ADR 014).
   - T29c `direct` mode: Telegram TikTok row (preview and factory intake notice), per-item settings, Direct Post,
     inbox fallback for factory reels without a choice; then the demo recording and the audit submission
     (Volodymyr submits).
+
+## Amendment 2026-12-21: TikTok audit rejected, draft mode stays
+
+TikTok did not approve "Shemchuk Postpilot" for production (email and app page, 2026-12-21 11:02 UTC).
+Reviewer's reasons: (1) apps for personal, test or internal company use are not approved; the app must
+be a product or service for external users; (2) the website URL must be a permanent official site on our
+own domain, not a subdomain of third-party hosting (`schemchuk.github.io`).
+
+Decision (Volodymyr, 2026-12-21): no resubmission. Postpilot posts only to our own accounts, so reason 1
+stays even with an own domain, and the app is not to be presented as a public service. TikTok stays in
+`draft` mode for good: uploads land in the TikTok inbox and Volodymyr posts them in the app. `direct`
+mode code stays, unused in production. Resubmit only if Postpilot becomes a service for other people.
+Adding his wife's account is a later, separate question (it would also be draft mode).
