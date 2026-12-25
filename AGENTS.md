@@ -1,11 +1,8 @@
 # AGENTS.md — postpilot (working name)
 
-Read and follow `CLAUDE.md` for project-specific facts and constraints.
-
-Volodymyr's shared coding-agent rules live in `~/.local/share/brain/rules/*.md` and may be
-provided by the brain plugin. If the plugin does not provide them, read those files directly.
-Do not copy shared rules here. When a project-specific rule is more specific, the project
-rule takes precedence.
+Volodymyr's general rules are mandatory here and load by themselves (`~/.claude/CLAUDE.md`,
+`~/.codex/AGENTS.md`). This file holds only project facts and narrower rules.
+`CLAUDE.md` imports it.
 
 ## His texts
 Volodymyr writes his own texts in Ukrainian in Telegram. Never rewrite his texts beyond what
