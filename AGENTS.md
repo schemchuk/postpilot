@@ -29,8 +29,7 @@ Prior art (learn from it, do not copy blindly):
   access is shared.
 
 ## Team
-Lives in `~/VS_Code_projects/studio/team/postpilot` since 2026-12-03 (the old path is a
-symlink). Part of the studio team led by the producer (`../producer`): postpilot is built to
+Lives in `~/VS_Code_projects/studio/team/postpilot` since 2026-12-03. Part of the studio team led by the producer (`../producer`): postpilot is built to
 be directed by it, the order of its work follows the producer's needs, and the producer may
 change this repo by its rules and gates (his word, 2026-12-03).
 
