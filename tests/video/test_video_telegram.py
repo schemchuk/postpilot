@@ -39,17 +39,17 @@ def test_notifier_preview_and_oversized_alert(monkeypatch):
     api.send_video.assert_called_once_with(
         123,
         b"1234567",
-        "AI-generated avatar video (label burned in).\n\n"
-        "Approve it for Instagram and Facebook, or reject it?",
+        "Відео з аватаром, створене ШІ (позначка вшита у відео).\n\n"
+        "Схвалити його для Instagram і Facebook чи відхилити?",
         {
             "inline_keyboard": [
                 [
-                    {"text": "Approve", "callback_data": f"vapprove:{render.id}"},
-                    {"text": "Reject", "callback_data": f"vreject:{render.id}"},
+                    {"text": "Схвалити", "callback_data": f"vapprove:{render.id}"},
+                    {"text": "Відхилити", "callback_data": f"vreject:{render.id}"},
                 ],
                 [
                     {
-                        "text": "Also on LinkedIn DE: no",
+                        "text": "Також у LinkedIn DE: ні",
                         "callback_data": f"vlinkedin:{render.id}",
                     }
                 ],
@@ -57,15 +57,15 @@ def test_notifier_preview_and_oversized_alert(monkeypatch):
         },
     )
     api.send_message.assert_called_once_with(
-        123, f"Video render {render.id} exceeds Telegram's 50 MB upload limit."
+        123, f"Відео {render.id} більше за 50 МБ, Telegram його не прийме."
     )
 
 
 @pytest.mark.parametrize(
     "action,user,ready,label",
     [
-        ("vapprove", 123, True, "Video approved"),
-        ("vreject", 123, True, "Video rejected"),
+        ("vapprove", 123, True, "Відео схвалено"),
+        ("vreject", 123, True, "Відео відхилено"),
         ("vapprove", 456, True, None),
         ("vreject", 456, True, None),
         ("vapprove", 123, False, None),
@@ -113,7 +113,7 @@ def test_video_callback(action, user, ready, label):
         api.send_message.assert_not_called()
     else:
         api.send_message.assert_called_once_with(
-            123, "Already handled", reply_to_message_id=42
+            123, "Вже оброблено", reply_to_message_id=42
         )
     if label:
         api.edit_message_caption.assert_called_once_with(123, 42, label)
@@ -142,7 +142,7 @@ def test_video_callback_requires_preview():
     store.approve.assert_not_called()
     api.answer_callback_query.assert_not_called()
     api.send_message.assert_called_once_with(
-        123, "Already handled", reply_to_message_id=42
+        123, "Вже оброблено", reply_to_message_id=42
     )
 
 
@@ -180,7 +180,7 @@ def test_video_linkedin_toggle_callback(user, value):
     api.answer_callback_query.assert_not_called()
     if value is None:
         api.send_message.assert_called_once_with(
-            123, "Already handled", reply_to_message_id=42
+            123, "Вже оброблено", reply_to_message_id=42
         )
         api.edit_message_reply_markup.assert_not_called()
     else:
@@ -190,7 +190,7 @@ def test_video_linkedin_toggle_callback(user, value):
         )
         label = api.edit_message_reply_markup.call_args.args[2]["inline_keyboard"][1][0]
         assert label["text"] == (
-            "Also on LinkedIn DE: yes" if value else "Also on LinkedIn DE: no"
+            "Також у LinkedIn DE: так" if value else "Також у LinkedIn DE: ні"
         )
 
 
@@ -220,6 +220,6 @@ def test_video_linkedin_toggle_answers_invalid_preview(chat_id, message_id):
     if chat_id is None:
         api.send_message.assert_not_called()
     else:
-        api.send_message.assert_called_once_with(chat_id, "Invalid preview")
+        api.send_message.assert_called_once_with(chat_id, "Хибний перегляд")
     api.edit_message_reply_markup.assert_not_called()
     store.toggle_linkedin.assert_not_called()

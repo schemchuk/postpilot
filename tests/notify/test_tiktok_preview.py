@@ -38,15 +38,15 @@ def test_tiktok_privacy_and_toggle_rows(caplog):
         [
             {"text": label, "callback_data": f"ttp:{code}:{item_id}"}
             for label, code in (
-                ("Public", "pub"),
-                ("Friends", "fri"),
-                ("Followers", "fol"),
-                ("Only me", "me"),
+                ("Усі", "pub"),
+                ("Друзі", "fri"),
+                ("Підписники", "fol"),
+                ("Лише я", "me"),
             )
         ],
         [
-            {"text": "Comments: off", "callback_data": f"ttt:c:{item_id}"},
-            {"text": "Stitch: off", "callback_data": f"ttt:s:{item_id}"},
+            {"text": "Коментарі: ні", "callback_data": f"ttt:c:{item_id}"},
+            {"text": "Склейка: ні", "callback_data": f"ttt:s:{item_id}"},
         ],
     ]
     assert all(
@@ -56,8 +56,8 @@ def test_tiktok_privacy_and_toggle_rows(caplog):
     chosen = tiktok_rows(
         item_id, CREATOR, TikTokSelection("SELF_ONLY", allow_stitch=True)
     )
-    assert chosen[0][-1]["text"] == "✓ Only me"
-    assert chosen[1][-1]["text"] == "Stitch: on"
+    assert chosen[0][-1]["text"] == "✓ Лише я"
+    assert chosen[1][-1]["text"] == "Склейка: так"
 
 
 @pytest.fixture
@@ -121,7 +121,7 @@ def preview():
             "SELF_ONLY",
             1,
             3,
-            "✓ Only me",
+            "✓ Лише я",
         ),
         (
             "ttt:c",
@@ -130,7 +130,7 @@ def preview():
             "comment",
             2,
             0,
-            "Comments: on",
+            "Коментарі: так",
         ),
     ],
 )
@@ -158,7 +158,7 @@ def test_unoffered_button_or_wrong_chat_is_ignored(preview, action, chat):
 def test_closed_own_video_refuses_choice(preview):
     preview.press("ttp:me", state=ItemState.APPROVED)
     preview.api.answer_callback_query.assert_called_once_with(
-        "callback", "Already handled"
+        "callback", "Вже оброблено"
     )
     assert preview.settings.mock_calls == []
 
@@ -169,7 +169,7 @@ def test_released_project_locks_choice_and_removes_only_tiktok_rows(preview):
     )
     original = preview.press("ttp:me", source="project", state=ItemState.APPROVED)
     preview.api.answer_callback_query.assert_called_once_with(
-        "callback", "TikTok choice locked at release time"
+        "callback", "Вибір для TikTok зафіксовано в час випуску"
     )
     preview.api.edit_message_reply_markup.assert_called_once_with(
         42, 73, {"inline_keyboard": original[:1]}
@@ -200,7 +200,7 @@ def test_approve_requires_privacy_when_offered(preview, action, source):
         transition = preview.project.resolve_preview
     preview.press(action, source=source)
     preview.api.answer_callback_query.assert_called_once_with(
-        "callback", "Choose a TikTok privacy level first"
+        "callback", "Спершу вибери, хто бачитиме в TikTok"
     )
     preview.api.edit_message_reply_markup.assert_not_called()
     preview.api.edit_message_text.assert_not_called()
@@ -211,7 +211,7 @@ def test_approve_requires_privacy_when_offered(preview, action, source):
     transition.assert_called_once()
     if source == "own_video":
         preview.api.edit_message_text.assert_called_once_with(
-            42, 73, "Approved", reply_markup={"inline_keyboard": []}
+            42, 73, "Схвалено", reply_markup={"inline_keyboard": []}
         )
     else:
         preview.api.edit_message_reply_markup.assert_called_once_with(

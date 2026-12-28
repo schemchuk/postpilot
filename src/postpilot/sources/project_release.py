@@ -24,6 +24,7 @@ from postpilot.core.networks import ACCOUNT_NETWORKS, network_of
 from postpilot.notify.handles import account_label
 from postpilot.notify.pending import send_pending
 from postpilot.notify.telegram import Notifier, TelegramError, tiktok_preview
+from postpilot.notify.words import WEEKDAYS, status_label, yes_no
 from postpilot.projects import (
     ACCOUNT_KEY,
     CHANNEL_NAMES,
@@ -67,7 +68,6 @@ from postpilot.video.tiktok import CreatorInfo
 
 logger = logging.getLogger(__name__)
 _REQUIRED = {"v", "kind", "id", "release_at", "ai"}
-_WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 _SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _KINDS = {"reel", "post", "edit", "reply"}  # edit: ADR 029, reply: ADR 030
 # ADR 028: Facebook and Instagram publish the Ukrainian version of a reel.
@@ -525,24 +525,24 @@ def _notice(
     channels = item.channels if item.channels is not None else project.channels
     lines = [
         (
-            f"Project {project.key} {item.tag} · scheduled {_WEEKDAYS[local.weekday()]} "
-            f"{local:%d.%m %H:%M} Berlin · {status}"
+            f"Проєкт {project.key} {item.tag} · вийде {WEEKDAYS[local.weekday()]} "
+            f"{local:%d.%m %H:%M} за Берліном · {status_label(status)}"
         ),
-        f"Channels: {', '.join(_channel_label(c, projects) for c in channels)} · AI label: {'yes' if item.ai and (item.kind == 'reel' or item.image_name) else 'no'}",
+        f"Канали: {', '.join(_channel_label(c, projects) for c in channels)} · позначка ШІ: {yes_no(bool(item.ai and (item.kind == 'reel' or item.image_name)))}",
     ]
     if item.image_name:
-        lines.append("Image: yes")
+        lines.append("Зображення: так")
     if item.long:
-        lines.append("Format: long, a YouTube video (not a Short).")
+        lines.append("Формат: довгий, відео YouTube (не Short).")
     if item.long_skipped:
         lines.append(
             f"{', '.join(_channel_label(c, projects) for c in item.long_skipped)} "
-            "skipped: format long goes to YouTube only."
+            "пропущено: довгий формат іде лише на YouTube."
         )
     if "threads" not in channels:
         if "threads" not in item.long_skipped:  # else named in the line above
             lines.append(
-                f"Threads skipped: channel outside this {item.kind}'s targets."
+                f"Threads пропущено: каналу немає серед цілей цього {item.kind}."
             )
     elif item.post_threads is None:
         video_label = item.kind == "reel" and item.ai
@@ -553,8 +553,8 @@ def _notice(
             else item.post_de + image_label
         )
         lines.append(
-            f"Threads skipped: post_de.txt is {len(fallback)} chars"
-            f"{' with AI label' if video_label or image_label else ''} (max 500), no post_threads.txt"
+            f"Threads пропущено: post_de.txt має {len(fallback)} знаків"
+            f"{' з позначкою ШІ' if video_label or image_label else ''} (до 500), post_threads.txt немає"
         )
     ua_channels = projects.ua_channels()
 
@@ -569,28 +569,28 @@ def _notice(
             if c in ua_channels and c not in item.long_skipped
         ]
         lines.append(
-            f"{', '.join(skipped)} skipped: no video_ua.mp4 + post_ua.txt in the release."
+            f"{', '.join(skipped)} пропущено: у випуску немає video_ua.mp4 + post_ua.txt."
         )
     elif item.post_ua is not None and (
         ua := [ua_label(c) for c in channels if c in ua_channels]
     ):
-        lines.append(f"{', '.join(ua)}: Ukrainian video and caption.")
+        lines.append(f"{', '.join(ua)}: українське відео й підпис.")
     # T43: English accounts and the channels an English-only release goes without.
     en_channels = projects.en_channels()
     if item.en_skipped:
         lines.append(
             f"{', '.join(_channel_label(c, projects) for c in item.en_skipped)} "
-            "skipped: no post_en.txt in the release."
+            "пропущено: у випуску немає post_en.txt."
         )
     if item.de_skipped:
         lines.append(
             f"{', '.join(_channel_label(c, projects) for c in item.de_skipped)} "
-            "skipped: no post_de.txt in the release."
+            "пропущено: у випуску немає post_de.txt."
         )
     if item.post_en is not None and (
         en := [_channel_label(c, projects) for c in channels if c in en_channels]
     ):
-        lines.append(f"{', '.join(en)}: English caption and AI label.")
+        lines.append(f"{', '.join(en)}: англійський підпис і позначка ШІ.")
     # ADR 027 decision 6: every YouTube account gets its own title line, by network.
     youtube = [c for c in channels if network_of(c) == "youtube"]
     if item.kind == "reel" and youtube:
@@ -607,12 +607,12 @@ def _notice(
                 else f"YouTube {_channel_label(channel, projects)}"
             )
             lines.append(
-                f"{name} title: {title}"
+                f"{name}, заголовок: {title}"
                 if title
-                else f"{name} will use the default title."
+                else f"{name}: буде заголовок за замовчуванням."
             )
     elif item.kind == "reel":
-        lines.append("YouTube title: channel omitted.")
+        lines.append("YouTube, заголовок: канал пропущено.")
     lines.append(f"https://github.com/{project.repo}/releases/tag/{quote(item.tag)}")
     return "\n".join(lines)
 
@@ -726,10 +726,10 @@ def _intake(
                 if rows:
                     notify.send_alert(
                         notice
-                        + "\n\nNo choice by release time: it goes to your TikTok inbox.",
+                        + "\n\nЯкщо до часу випуску не вибереш, відео піде у вхідні TikTok.",
                         photo=photo if item.image_name else None,
                         extra_rows=rows,
-                        question="Who can see it on TikTok?",
+                        question="Хто бачитиме його в TikTok?",
                     )
                 elif item.image_name:
                     notify.send_alert(notice, photo=photo)
@@ -762,9 +762,9 @@ def _intake(
 def rejection_notice(project: Project, tag: str, error: Rejected) -> str:
     """T44: plain to him that the release was not taken in and nothing waits for him."""
     return (
-        f"Project {project.key} {tag} rejected: {error}\n"
-        "Not taken in: no preview, nothing waits for your approval. "
-        "The project fixes the release and publishes it again."
+        f"Проєкт {project.key} {tag} відхилено: {error}\n"
+        "Не прийнято: перегляду немає, нічого не чекає на твоє схвалення. "
+        "Проєкт виправить випуск і опублікує його знову."
     )
 
 

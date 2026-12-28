@@ -54,8 +54,8 @@ def _name(projects: Projects, channel: str) -> str:
 
 def _change(label: str, old: object, new: object) -> list[str]:
     if old == new:
-        return [f"{label}: unchanged"]
-    return [f"{label} was:", str(old), f"{label} now:", str(new)]
+        return [f"{label}: без змін"]
+    return [f"{label} був:", str(old), f"{label} тепер:", str(new)]
 
 
 def result_notice(
@@ -65,8 +65,8 @@ def result_notice(
     errors: Mapping[str, str],
 ) -> str:
     edit = stored.edit
-    status = "failed" if errors else "applied"
-    lines = [f"Project {edit.project} {edit.tag} · edits reel/{edit.target} · {status}"]
+    status = "не вдалося" if errors else "застосовано"
+    lines = [f"Проєкт {edit.project} {edit.tag} · правка reel/{edit.target} · {status}"]
     for channel in edit.channels:
         name = _name(projects, channel)
         video = videos.get(channel)
@@ -74,20 +74,20 @@ def result_notice(
             f" https://www.youtube.com/shorts/{quote(video, safe='')}" if video else ""
         )
         if channel in errors:
-            lines.append(f"{name}:{link} · failed: {errors[channel][:300]}")
+            lines.append(f"{name}:{link} · не вдалося: {errors[channel][:300]}")
             continue
         lines.append(f"{name}:{link}")
         values = stored.old_values.get(channel, {})
         if not values.get("applied"):
             continue
-        lines += _change("Title", values.get("title"), values.get("new_title"))
+        lines += _change("Заголовок", values.get("title"), values.get("new_title"))
         lines += _change(
-            "Description", values.get("description"), values.get("new_description")
+            "Опис", values.get("description"), values.get("new_description")
         )
         if _COVER in edit.assets:
-            lines.append("Cover: replaced")
+            lines.append("Обкладинку замінено")
     if errors:
-        lines.append("Retry applies it again; parts already done are not repeated.")
+        lines.append("«Повторити» застосує її ще раз; зроблене не повторюється.")
     return "\n".join(lines)
 
 

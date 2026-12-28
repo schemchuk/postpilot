@@ -243,9 +243,9 @@ def test_repo_failure_keeps_counts_and_processes_later_repos(watch, failure):
         (
             "star",
             "valid-user",
-            '⭐ <a href="https://github.com/valid-user">valid-user</a> starred',
+            '⭐ <a href="https://github.com/valid-user">valid-user</a> поставив зірку',
         ),
-        ("fork", 'a<&"', "🍴 a&lt;&amp;&quot; forked"),
+        ("fork", 'a<&"', "🍴 a&lt;&amp;&quot; зробив форк"),
     ],
 )
 def test_github_notification_formats_and_escapes(kind, actor, expected):

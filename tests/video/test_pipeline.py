@@ -140,7 +140,7 @@ def test_render_failure_marks_failed_and_sanitizes_alert(dependencies):
     assert calls.store.claim.call_args.kwargs == {"retry": True}
     calls.store.mark_failed.assert_called_once_with(render_id)
     calls.notifier.send_alert.assert_called_once_with(
-        f"Video render {render_id} failed during HeyGen rendering."
+        f"Відео {render_id} не вдалося на кроці HeyGen rendering."
     )
     calls.notifier.send_video_preview.assert_not_called()
 
@@ -157,7 +157,7 @@ def test_no_eligible_item_even_if_render_stuck(dependencies, stuck):
     assert not calls.heygen.mock_calls
     if stuck:
         calls.notifier.send_alert.assert_called_once_with(
-            f"1 video render(s) stuck in RENDERING: {render_id}"
+            f"Відео застрягли в RENDERING (1): {render_id}"
         )
     else:
         calls.notifier.send_alert.assert_not_called()
@@ -170,7 +170,7 @@ def test_budget_refusal_alerts_before_claim(dependencies):
     calls.store.claim.assert_not_called()
     assert not calls.heygen.mock_calls
     calls.notifier.send_alert.assert_called_once_with(
-        "Video rendering blocked: monthly video cap reached."
+        "Відео не робиться: monthly video cap reached."
     )
 
 
@@ -181,5 +181,5 @@ def test_preview_failure_marks_ready_render_failed(dependencies):
     render_id = calls.store.claim.return_value
     calls.store.mark_failed.assert_called_once_with(render_id, preview=True)
     calls.notifier.send_alert.assert_called_once_with(
-        f"Video render {render_id} failed during Telegram preview."
+        f"Відео {render_id} не вдалося на кроці Telegram preview."
     )

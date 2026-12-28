@@ -272,13 +272,13 @@ def test_own_video_jobs_share_targets_and_resume_saved_ref(
         targets.update(("instagram-reels", "facebook-reels", "youtube", "tiktok"))
         drafts.assert_called_once_with(tiktok_caption)
         alerts.assert_any_call(
-            "youtube: published https://www.youtube.com/shorts/youtube-id"
+            "youtube: опубліковано https://www.youtube.com/shorts/youtube-id"
         )
         alerts.assert_any_call(
-            "instagram-reels: published https://www.instagram.com/reel/test"
+            "instagram-reels: опубліковано https://www.instagram.com/reel/test"
         )
         alerts.assert_any_call(
-            "facebook-reels: published https://www.facebook.com/reel/"
+            "facebook-reels: опубліковано https://www.facebook.com/reel/"
             + ("saved-fb" if described else "new-fb")
         )
     else:

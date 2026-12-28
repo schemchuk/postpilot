@@ -18,7 +18,7 @@ KEY = b"test key"
 NOW = datetime(2026, 11, 18, tzinfo=UTC)
 CHAT = 45
 ALLOWED = 42
-FAILURE = "Token renewal failed. Use a fresh renewal link."
+FAILURE = "Токен не оновився. Візьми нове посилання для оновлення."
 
 
 class MemoryState:
@@ -88,7 +88,7 @@ def test_prompt_command_and_replay(setup):
     issue_renewal_prompt(manager, KEY, store, Notifier(api, CHAT), NOW)
     _, payload = messages.pop()
     button = payload["reply_markup"]["inline_keyboard"][0][0]
-    assert button["text"] == "Renew LinkedIn token"
+    assert button["text"] == "Оновити токен LinkedIn"
     (state,) = parse_qs(urlsplit(button["url"]).query)["state"]
     command = f"/renew example-code {state}"
 
@@ -101,7 +101,7 @@ def test_prompt_command_and_replay(setup):
         ("deleteMessage", {"chat_id": CHAT, "message_id": 17}),
         (
             "sendMessage",
-            {"chat_id": CHAT, "text": "LinkedIn token renewed until 2027-01-17"},
+            {"chat_id": CHAT, "text": "Токен LinkedIn оновлено до 2027-01-17"},
         ),
     ]
     manager.complete_renewal.assert_called_once_with("example-code")
@@ -121,11 +121,13 @@ def test_invalid_expired_and_malformed_commands(setup):
     assert messages[-1][1]["text"] == FAILURE
     send(f"/renew example-code {expired} extra")
     assert (
-        messages[-1][1]["text"] == "Use /renew <code> <state> from the callback page."
+        messages[-1][1]["text"]
+        == "Надішли /renew <code> <state> зі сторінки повернення."
     )
     send("/renew")
     assert (
-        messages[-1][1]["text"] == "Use /renew <code> <state> from the callback page."
+        messages[-1][1]["text"]
+        == "Надішли /renew <code> <state> зі сторінки повернення."
     )
     manager.complete_renewal.assert_not_called()
     resumed.assert_not_called()
@@ -149,9 +151,9 @@ def test_threads_command_issues_provider_specific_renewal(setup):
     )
     send("/renew threads")
     button = messages[-1][1]["reply_markup"]["inline_keyboard"][0][0]
-    assert button["text"] == "Renew Threads token"
+    assert button["text"] == "Оновити токен Threads"
     (state,) = parse_qs(urlsplit(button["url"]).query)["state"]
     send(f"/renew example-code {state}")
-    assert messages[-1][1]["text"] == "Threads token renewed until 2027-01-17"
+    assert messages[-1][1]["text"] == "Токен Threads оновлено до 2027-01-17"
     manager.complete_renewal.assert_called_once_with("example-code")
     resumed.assert_called_once_with("threads")

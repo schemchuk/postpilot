@@ -21,6 +21,7 @@ from psycopg import Connection
 from psycopg.rows import TupleRow
 
 from postpilot.notify.ask import ask
+from postpilot.notify.words import WEEKDAYS
 from postpilot.projects import Projects
 
 type Kind = Literal["p", "e", "r"]
@@ -32,9 +33,8 @@ TITLE_LIMIT = 60
 ROW_PREFIX = "lst"
 REJECT_PREFIX = "lsx"
 ALL_ACTION = "lstall"
-NOTHING_WAITS = "Nothing waits for your approval."
-RESENT = "This preview was sent again below: use the list there"
-_WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+NOTHING_WAITS = "Нічого не чекає на твоє схвалення."
+RESENT = "Цей перегляд надіслано знову нижче: користуйся списком там"
 
 # The approval state of each kind of release and the column that holds its preview.
 _TABLES: dict[Kind, tuple[str, str]] = {
@@ -114,7 +114,7 @@ def list_pending(
                     UUID(str(uuid)),
                     project,
                     tag,
-                    _short(title) or f"edits reel/{target}",
+                    _short(title) or f"правка reel/{target}",
                     release_at,
                     tuple(channels),
                 )
@@ -130,7 +130,7 @@ def list_pending(
                     UUID(str(uuid)),
                     project,
                     tag,
-                    f"reply under reel/{target}: {_short(reply)}",
+                    f"відповідь під reel/{target}: {_short(reply)}",
                     release_at,
                     tuple(channels),
                 )
@@ -140,25 +140,25 @@ def list_pending(
 
 def _when(moment: datetime) -> str:
     local = moment.astimezone(KYIV)
-    return f"{_WEEKDAYS[local.weekday()]} {local:%d.%m %H:%M} Kyiv"
+    return f"{WEEKDAYS[local.weekday()]} {local:%d.%m %H:%M} за Києвом"
 
 
 def button_label(release: PendingRelease) -> str:
-    return f"Approve {release.tag}"
+    return f"Схвалити {release.tag}"
 
 
 def _row(kind: str, uuid: UUID, label: str) -> list[dict[str, str]]:
     """Approve and Reject: the list replaces the preview, so it carries both answers."""
     return [
         {"text": label, "callback_data": f"{ROW_PREFIX}{kind}:{uuid}"},
-        {"text": "Reject", "callback_data": f"{REJECT_PREFIX}{kind}:{uuid}"},
+        {"text": "Відхилити", "callback_data": f"{REJECT_PREFIX}{kind}:{uuid}"},
     ]
 
 
 def _with_all(rows: list[list[dict[str, str]]]) -> list[list[dict[str, str]]]:
     if len(rows) >= 2:
         rows.append(
-            [{"text": f"Approve all {len(rows)}", "callback_data": f"{ALL_ACTION}:0"}]
+            [{"text": f"Схвалити всі {len(rows)}", "callback_data": f"{ALL_ACTION}:0"}]
         )
     return rows
 
@@ -168,7 +168,7 @@ def render(releases: Sequence[PendingRelease]) -> tuple[str, dict[str, Any] | No
     if not releases:
         return NOTHING_WAITS, None
     shown = releases[:MAX_LISTED]
-    lines = [f"Waiting for your approval: {len(releases)}"]
+    lines = [f"Чекають на твоє схвалення: {len(releases)}"]
     rows: list[list[dict[str, str]]] = []
     for number, release in enumerate(shown, 1):
         line = (
@@ -176,17 +176,17 @@ def render(releases: Sequence[PendingRelease]) -> tuple[str, dict[str, Any] | No
             f"{_when(release.release_at)} · {', '.join(release.channels) or '-'}"
         )
         if release.needs_tiktok:
-            line += " · choose who sees it on TikTok on its preview first"
+            line += " · спершу вибери в його перегляді, хто бачитиме в TikTok"
         else:
             rows.append(_row(release.kind, release.uuid, button_label(release)))
         lines.append(line)
     if len(releases) > len(shown):
         lines.append(
-            f"…and {len(releases) - len(shown)} more: send /pending again after these."
+            f"…і ще {len(releases) - len(shown)}: після цих знову надішли /pending."
         )
     if not rows:
         return "\n".join(lines), None
-    return ask("\n".join(lines), "Approve or reject?"), {
+    return ask("\n".join(lines), "Схвалити чи відхилити?"), {
         "inline_keyboard": _with_all(rows)
     }
 

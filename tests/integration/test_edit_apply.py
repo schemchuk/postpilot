@@ -142,7 +142,7 @@ def test_auto_edit_is_applied_on_both_accounts_with_old_values_kept(conn):
     }
     (text, failed), _ = notifier.send_edit_result.call_args
     assert failed is None
-    assert "-1 · edits reel/5" in text and "· applied" in text
+    assert "-1 · правка reel/5" in text and "· застосовано" in text
     assert "youtube: https://www.youtube.com/shorts/abc" in text
     assert "@plitkivtsi" in text and "https://www.youtube.com/shorts/def" in text
     assert "Title was:\nAlt\nTitle now:\nNeu" in text

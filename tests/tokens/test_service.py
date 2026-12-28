@@ -44,16 +44,16 @@ class MemoryState:
 @pytest.mark.parametrize(
     ("remaining", "window", "result", "status", "refreshes", "alert"),
     [
-        (None, 30, False, "missing", 0, "token missing"),
-        (0, 30, False, "expired", 0, "token expired, items will be held"),
-        (-1, 30, False, "expired", 0, "token expired, items will be held"),
-        (7, 0, False, "expiring", 0, "token expires in 7 days"),
+        (None, 30, False, "missing", 0, "токена немає"),
+        (0, 30, False, "expired", 0, "токен сплив, дописи чекатимуть"),
+        (-1, 30, False, "expired", 0, "токен сплив, дописи чекатимуть"),
+        (7, 0, False, "expiring", 0, "токен спливає за 7 дн."),
         (7.1, 0, False, "healthy", 0, None),
         (30, 30, True, "refreshed", 1, None),
         (30.1, 30, False, "healthy", 0, None),
         (0.1, 30, True, "refreshed", 1, None),
-        (0.1, 30, False, "refresh_failed", 1, "token expires in 1 day"),
-        (5, 30, False, "refresh_failed", 1, "token expires in 5 days"),
+        (0.1, 30, False, "refresh_failed", 1, "токен спливає за 1 дн."),
+        (5, 30, False, "refresh_failed", 1, "токен спливає за 5 дн."),
         (20, 30, False, "refresh_failed", 1, None),
     ],
 )
@@ -91,7 +91,7 @@ def test_refresh_exception_is_redacted_and_other_providers_continue(caplog):
     messages = []
     report = check_tokens([broken, working], messages.append, MemoryState(), NOW)
     assert report.statuses == {"broken": "refresh_failed", "working": "refreshed"}
-    assert messages == ["broken: token expires in 2 days"]
+    assert messages == ["broken: токен спливає за 2 дн."]
     assert "RuntimeError" in caplog.text
     assert private_value not in caplog.text
     assert private_value not in " ".join(messages)
@@ -110,13 +110,13 @@ def test_notifier_failure_is_redacted_and_retried_without_blocking_others(caplog
 
     report = check_tokens(managers, send, state, NOW)
     assert report.statuses == {"first": "missing", "second": "expired"}
-    assert messages == ["second: token expired, items will be held"]
+    assert messages == ["second: токен сплив, дописи чекатимуть"]
     assert state.days == {"second": NOW.date()}
     assert "RuntimeError" in caplog.text
     assert private_value not in caplog.text
 
     check_tokens(managers, messages.append, state, NOW)
     assert messages == [
-        "second: token expired, items will be held",
-        "first: token missing",
+        "second: токен сплив, дописи чекатимуть",
+        "first: токена немає",
     ]

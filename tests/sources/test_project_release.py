@@ -10,6 +10,7 @@ import pytest
 
 from postpilot.core.tiktok import TikTokSelection
 from postpilot.notify.telegram import Notifier, TelegramApi
+from postpilot.notify.words import status_label
 from postpilot.projects import Account, Project, Projects
 from postpilot.sources.project_release import (
     _channels,
@@ -212,7 +213,7 @@ def test_reel_probe_error(error):
 def test_project_text_is_verbatim(monkeypatch):
     from postpilot.ai import client, humanizer
 
-    forbidden = Mock(side_effect=AssertionError("Project text must remain verbatim"))
+    forbidden = Mock(side_effect=AssertionError("Проєкт text must remain verbatim"))
     monkeypatch.setattr(client.anthropic, "Anthropic", forbidden)
     monkeypatch.setattr(humanizer, "humanize_pair", forbidden)
     files = release_files(MANIFEST | {"channels": ["threads"]}) | {
@@ -252,7 +253,7 @@ def test_reel_threads_label_counts_toward_limit(filename):
         reel, _ = load(files)
         assert reel.post_threads is None
         assert reel.threads_text is None
-        assert f"{len(raw) + 1 + len(VIDEO_LABEL)} chars with AI label" in _notice(
+        assert f"{len(raw) + 1 + len(VIDEO_LABEL)} знаків з позначкою ШІ" in _notice(
             PROJECT, reel, "new"
         )
 
@@ -410,8 +411,8 @@ def test_oversized_asset_body(name, monkeypatch, reel_downloads):
 @pytest.mark.parametrize(
     ("raw_title", "title", "notice"),
     [
-        (b"  Override \n", "Override", "YouTube title: Override"),
-        (b"a" * 101, "", "YouTube will use the default title."),
+        (b"  Override \n", "Override", "YouTube, заголовок: Override"),
+        (b"a" * 101, "", "YouTube: буде заголовок за замовчуванням."),
     ],
 )
 def test_youtube_title_asset(raw_title, title, notice):
@@ -434,9 +435,12 @@ def test_notice_names_each_youtube_account_by_network():
 
     notice = _notice(project, reel, "new", projects)
 
-    assert "Channels: youtube, youtube-plitkivtsi (youtube.com/@plitkivtsi)" in notice
-    assert "YouTube title: Titel" in notice
-    assert "YouTube youtube-plitkivtsi (youtube.com/@plitkivtsi) title: Titel" in notice
+    assert "Канали: youtube, youtube-plitkivtsi (youtube.com/@plitkivtsi)" in notice
+    assert "YouTube, заголовок: Titel" in notice
+    assert (
+        "YouTube youtube-plitkivtsi (youtube.com/@plitkivtsi), заголовок: Titel"
+        in notice
+    )
     assert "channel omitted" not in notice
 
 
@@ -448,10 +452,10 @@ def test_notice_with_only_an_extra_youtube_account_is_not_omitted():
     notice = _notice(project, reel, "new", Projects(accounts=(plitkivtsi,)))
 
     assert (
-        "YouTube youtube-plitkivtsi (youtube.com/@plitkivtsi) will use the default title."
+        "YouTube youtube-plitkivtsi (youtube.com/@plitkivtsi): буде заголовок за замовчуванням."
         in notice
     )
-    assert "YouTube title: channel omitted." not in notice
+    assert "YouTube, заголовок: channel omitted." not in notice
 
 
 def test_oversized_youtube_title_asset_keeps_reel_intake(reel_downloads):
@@ -467,7 +471,7 @@ def test_oversized_youtube_title_asset_keeps_reel_intake(reel_downloads):
     assert reel.title_de == ""
     assert name not in reel.assets
     assert title_asset["browser_download_url"] not in requested
-    assert "YouTube will use the default title." in _notice(project, reel, "new")
+    assert "YouTube: буде заголовок за замовчуванням." in _notice(project, reel, "new")
 
 
 def test_missing_release_lookup_raises_download_failed():
@@ -489,7 +493,7 @@ def test_threads_skip_or_use_explicit_text():
     files = release_files(MANIFEST | {"ai": False}) | {"post_de.txt": b"x" * 2200}
     reel, _ = load(files, project)
     assert reel.threads_text is None
-    assert "Threads skipped: post_de.txt is 2200 chars (max 500)" in _notice(
+    assert "Threads пропущено: post_de.txt має 2200 знаків (до 500)" in _notice(
         project, reel, "new"
     )
     reel, _ = load(files | {"post_threads.txt": b"b" * 500}, project)
@@ -622,11 +626,11 @@ def test_scan_rejection_fingerprint_is_saved_and_notified_once():
     store.record_rejection.assert_called_once()
     notify.send_alert.assert_called_once()
     assert notify.send_alert.call_args.args[0].startswith(
-        f"Project {PROJECT.key} {TAG} rejected:"
+        f"Проєкт {PROJECT.key} {TAG} відхилено:"
     )
     # T44: the notice says plainly that nothing waits for his approval.
     notice = notify.send_alert.call_args.args[0]
-    assert "nothing waits for your approval" in notice
+    assert "нічого не чекає на твоє схвалення" in notice
 
 
 @pytest.mark.parametrize(
@@ -690,18 +694,18 @@ def test_scan_sends_notice_or_preview(
         )
     assert store.save_item.call_args.args[1].approval == approval
     message = api.send_message.call_args.args
-    assert f"Fri 27.11 09:00 Berlin · {status}" in message[1]
-    assert "AI label: yes" in message[1]
+    assert f"Пт 27.11 09:00 за Берліном · {status_label(status)}" in message[1]
+    assert "позначка ШІ: так" in message[1]
     assert f"Threads\n  Exact text.\n{VIDEO_LABEL}" in message[1]
     assert message[1].count(AI_VIDEO_CAPTION_LABEL) == 1
     has_row = mode == "direct" and target
-    assert ("TikTok account: Creator" in message[1]) == has_row
+    assert ("Акаунт TikTok: Creator" in message[1]) == has_row
     assert creator.call_count == int(has_row)
     if has_row:
         buttons = message[2]["inline_keyboard"]
         assert buttons[-2] == [
             {
-                "text": "Only me",
+                "text": "Лише я",
                 "callback_data": f"ttp:me:{store.preview_item_id.return_value}",
             }
         ]
@@ -713,7 +717,7 @@ def test_scan_sends_notice_or_preview(
         api.send_photo.assert_called_once_with(7, PNG)
         assert "  Exact text.\n" in message[1]
         buttons = message[2]["inline_keyboard"][0]
-        assert [button["text"] for button in buttons] == ["Approve", "Reject"]
+        assert [button["text"] for button in buttons] == ["Схвалити", "Відхилити"]
         store.set_preview_message.assert_called_once_with(
             store.preview_item_id.return_value, 17
         )
@@ -953,8 +957,8 @@ def test_post_scan_sends_text_only_notice_or_split_preview(approval):
     store.record_rejection.assert_not_called()
     messages = [call.args for call in api.send_message.call_args_list]
     heading = messages[0][1]
-    assert "Threads skipped: post_de.txt is 2300 chars" in heading
-    assert "AI label: no" in heading
+    assert "Threads пропущено: post_de.txt має 2300 знаків" in heading
+    assert "позначка ШІ: ні" in heading
     assert "YouTube" not in heading
     if approval == "auto":
         assert len(messages) == 1 and len(messages[0]) == 2
@@ -962,7 +966,7 @@ def test_post_scan_sends_text_only_notice_or_split_preview(approval):
     else:
         assert len(messages) == 2 and messages[0][2] is None
         assert "".join(message[1] for message in messages).endswith(
-            post_de + "\n\nApprove this release, or reject it?"
+            post_de + "\n\nСхвалити цей випуск чи відхилити?"
         )
         buttons = messages[1][2]["inline_keyboard"][0]
         item_id = store.preview_item_id.return_value
@@ -995,12 +999,12 @@ def test_image_post_intake_and_preview(name, photo, ai):
     assert stored.post_threads == stored.post_de
     api.send_photo.assert_called_once_with(7, photo)
     message = api.send_message.call_args.args[1]
-    assert "Image: yes" in message
-    assert f"AI label: {'yes' if ai else 'no'}" in message
+    assert "Зображення: так" in message
+    assert f"позначка ШІ: {'так' if ai else 'ні'}" in message
     suffix = "\n\n" + AI_IMAGE_CAPTION_LABEL if ai else ""
     assert f"LinkedIn DE\n{stored.post_de}{suffix}" in message
     assert message.endswith(
-        f"Threads\n{stored.post_threads}{suffix}\n\nApprove this release, or reject it?"
+        f"Threads\n{stored.post_threads}{suffix}\n\nСхвалити цей випуск чи відхилити?"
     )
 
 
@@ -1068,7 +1072,7 @@ def test_auto_image_post_sends_notice_with_photo_and_no_approval_buttons():
     )
     api.send_photo.assert_called_once_with(7, PNG)
     chat_id, notice = api.send_message.call_args.args
-    assert chat_id == 7 and "Image: yes" in notice
+    assert chat_id == 7 and "Зображення: так" in notice
     store.set_preview_message.assert_not_called()
 
 
@@ -1085,7 +1089,7 @@ def test_ua_pair_is_taken_in_for_meta_channels():
     assert not reel.meta_skipped
     for name in ("video_ua.mp4", "post_ua.txt", "cover_ua.png"):
         assert reel.assets[name]["sha256"] == sha256(files[name]).hexdigest()
-    assert "Facebook, Instagram: Ukrainian video and caption." in _notice(
+    assert "Facebook, Instagram: українське відео й підпис." in _notice(
         META_PROJECT, reel, "new"
     )
 
@@ -1108,8 +1112,9 @@ def test_without_ua_drops_only_meta_channels():
     reel, _ = load(release_files(), META_PROJECT)
     assert reel.channels == ("linkedin-de", "threads")
     assert reel.post_ua is None
-    assert "Facebook, Instagram skipped: no video_ua.mp4 + post_ua.txt" in _notice(
-        META_PROJECT, reel, "new"
+    assert (
+        "Facebook, Instagram пропущено: у випуску немає video_ua.mp4 + post_ua.txt"
+        in _notice(META_PROJECT, reel, "new")
     )
 
 
@@ -1211,12 +1216,12 @@ def test_auto_notice_shows_ua_caption_with_ua_label(monkeypatch, ua):
     saved = store.save_item.call_args.args[1]
     if ua:
         assert message.endswith(f"Facebook/Instagram\nТочний текст.{UA_LABEL}")
-        assert "Channels: facebook, instagram, linkedin-de, threads" in message
+        assert "Канали: facebook, instagram, linkedin-de, threads" in message
     else:
         assert "Facebook/Instagram\n" not in message
         assert saved.channels == ("linkedin-de", "threads")
-        assert "Channels: linkedin-de, threads" in message
-        assert "Facebook, Instagram skipped" in message
+        assert "Канали: linkedin-de, threads" in message
+        assert "Facebook, Instagram пропущено" in message
 
 
 UA_YOUTUBE = Account("youtube-plitkivtsi", "youtube", "@plitkivtsi", lang="ua")
@@ -1244,7 +1249,7 @@ def test_ua_accounts_take_the_ua_pair_like_meta():
     notice = _notice(
         project, reel, "new", Projects((project,), (UA_YOUTUBE, UA_TIKTOK))
     )
-    assert "Ukrainian video and caption." in notice
+    assert "українське відео й підпис." in notice
 
 
 def test_without_ua_the_ua_accounts_are_dropped_too():
@@ -1266,7 +1271,7 @@ def test_ua_youtube_account_title_line_comes_from_post_ua():
     notice = _notice(
         project, reel, "new", Projects((project,), (UA_YOUTUBE, UA_TIKTOK))
     )
-    assert "title: Точний текст." in notice
+    assert ", заголовок: Точний текст." in notice
 
 
 # T40: `format: long`, a YouTube video of over 3 and up to 15 minutes, YouTube only.
@@ -1295,13 +1300,13 @@ def test_long_release_of_five_minutes_goes_to_youtube_only():
     assert reel.channels == ("youtube-plitkivtsi",)
     assert reel.long_skipped == ("tiktok-plitkivtsi", "instagram", "facebook")
     notice = _notice(LONG_PROJECT, reel, "new", LONG_PROJECTS)
-    assert "Channels: youtube-plitkivtsi" in notice
-    assert "Format: long, a YouTube video (not a Short)." in notice
+    assert "Канали: youtube-plitkivtsi" in notice
+    assert "Формат: довгий, відео YouTube (не Short)." in notice
     assert (
-        "tiktok-plitkivtsi (tiktok.com/@plitkivtsi), instagram, facebook skipped: "
-        "format long goes to YouTube only." in notice
+        "tiktok-plitkivtsi (tiktok.com/@plitkivtsi), instagram, facebook пропущено: "
+        "довгий формат іде лише на YouTube." in notice
     )
-    assert "Facebook, Instagram skipped" not in notice
+    assert "Facebook, Instagram пропущено" not in notice
 
 
 @pytest.mark.parametrize("duration", [180.01, 900])
@@ -1356,7 +1361,7 @@ def test_long_release_on_a_german_youtube_channel_keeps_other_channels_out():
     )
     assert reel.channels == ("youtube",)
     notice = _notice(project, reel, "new", Projects((project,)))
-    assert "linkedin-de, threads, tiktok skipped: format long" in notice
+    assert "linkedin-de, threads, tiktok пропущено: довгий формат" in notice
     assert "Threads skipped" not in notice
 
 
@@ -1457,8 +1462,10 @@ def test_english_release_goes_to_the_english_accounts_with_english_label():
     assert reel.post_threads is None and "post_de.txt" not in reel.assets
     assert reel.assets["post_en.txt"]["sha256"] == sha256(EN_TEXT.encode()).hexdigest()
     notice = _notice(EN_ONLY, reel, "new", en_projects(EN_ONLY))
-    assert "English caption and AI label." in notice
-    assert "YouTube youtube-hearsay title: The stone that heard everything." in notice
+    assert "англійський підпис і позначка ШІ." in notice
+    assert (
+        "YouTube youtube-hearsay, заголовок: The stone that heard everything." in notice
+    )
     english = _english(reel, EN_ONLY.channels, en_projects(EN_ONLY))
     assert english.count(f"{EN_TEXT}\n\nAI-generated video") == 2
     assert AI_VIDEO_CAPTION_LABEL not in english
@@ -1469,7 +1476,7 @@ def test_english_only_release_drops_the_german_channels_with_the_reason():
     assert reel.channels == ("youtube-hearsay", "tiktok-hearsay")
     assert reel.de_skipped == ("linkedin-de", "youtube")
     notice = _notice(EN_MIXED, reel, "new", en_projects(EN_MIXED))
-    assert "linkedin-de, youtube skipped: no post_de.txt in the release." in notice
+    assert "linkedin-de, youtube пропущено: у випуску немає post_de.txt." in notice
 
 
 def test_release_without_post_en_drops_the_english_accounts_with_the_reason():
@@ -1477,7 +1484,7 @@ def test_release_without_post_en_drops_the_english_accounts_with_the_reason():
     assert reel.channels == ("linkedin-de", "youtube")
     assert reel.en_skipped == ("youtube-hearsay", "tiktok-hearsay")
     notice = _notice(EN_MIXED, reel, "new", en_projects(EN_MIXED))
-    assert "skipped: no post_en.txt in the release." in notice
+    assert "пропущено: у випуску немає post_en.txt." in notice
     assert "youtube-hearsay, " in notice and "tiktok.com/@volodymyr.shemchuk" in notice
 
 
@@ -1522,7 +1529,7 @@ def test_title_en_is_the_english_youtube_title():
     files = english_files() | {"title_en.txt": b"Why the stone remembers\n"}
     reel, _ = load_en(files, EN_ONLY)
     assert reel.title_en == "Why the stone remembers"
-    assert "title: Why the stone remembers" in _notice(
+    assert ", заголовок: Why the stone remembers" in _notice(
         EN_ONLY, reel, "new", en_projects(EN_ONLY)
     )
 

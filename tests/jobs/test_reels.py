@@ -99,7 +99,7 @@ def test_check_tokens_validates_facebook_without_refresh(monkeypatch, settings, 
         notifier.send_alert.assert_not_called()
     else:
         notifier.send_alert.assert_called_once_with(
-            "facebook: Page token missing or invalid"
+            "facebook: токена сторінки немає або він недійсний"
         )
     store.save.assert_not_called()
     notifier.send_renewal_prompt.assert_not_called()
@@ -193,7 +193,9 @@ def test_held_channel_releases_claim_and_alerts_once(missing):
     )
     assert store.release.call_count == 2
     store.release.assert_called_with(claim)
-    notify.assert_called_once_with("Reels held: missing or invalid token for token")
+    notify.assert_called_once_with(
+        "Reels чекають: токена немає або він недійсний для token"
+    )
     store.mark_failed.assert_not_called()
 
 
@@ -341,10 +343,10 @@ def test_instagram_import_validates_and_stores_earliest_expiry(
 @pytest.mark.parametrize(
     "days, valid, message",
     [
-        (None, True, "instagram: token missing or invalid"),
-        (30, False, "instagram: token missing or invalid"),
-        (0, True, "instagram: token missing or invalid"),
-        (14, True, "instagram: token expires in 14 day(s); re-import manually"),
+        (None, True, "instagram: токена немає або він недійсний"),
+        (30, False, "instagram: токена немає або він недійсний"),
+        (0, True, "instagram: токена немає або він недійсний"),
+        (14, True, "instagram: токен спливає за 14 дн.; імпортуй його заново вручну"),
         (15, True, None),
     ],
 )
@@ -638,18 +640,18 @@ def test_tiktok_workflow_reports_caption_from_own_and_factory_adapters(
             if caption
             else AI_VIDEO_CAPTION_LABEL
         )
-    heading = "tiktok: in your TikTok inbox, finish in the TikTok app."
-    result = f"Caption to copy:\n{caption}" if caption else "No caption."
+    heading = "tiktok: відео у вхідних TikTok, доклади його в застосунку TikTok."
+    result = f"Підпис, щоб скопіювати:\n{caption}" if caption else "Без підпису."
     if len(caption) > 2200:
-        result += f"\nCaption is {len(caption)} chars, TikTok allows 2200."
+        result += f"\nПідпис має {len(caption)} знаків, TikTok дозволяє 2200."
     telegram.send_message.assert_called_once_with(
         1,
-        f"{heading}\n{result}\n\nPosted it from your TikTok inbox?",
+        f"{heading}\n{result}\n\nВиклав його зі вхідних TikTok?",
         {
             "inline_keyboard": [
                 [
-                    {"text": "Open TikTok", "url": "https://www.tiktok.com/"},
-                    {"text": "Done", "callback_data": ANY},
+                    {"text": "Відкрити TikTok", "url": "https://www.tiktok.com/"},
+                    {"text": "Готово", "callback_data": ANY},
                 ]
             ]
         },
@@ -686,7 +688,7 @@ def test_project_daily_notices_are_deduplicated_on_berlin_day(monkeypatch, setti
     limited, held = uuid4(), uuid4()
     store.list_due_item_ids.return_value = [limited, held]
     monkeypatch.setattr(tasks, "ProjectItemStore", Mock(return_value=store))
-    message = "Project demo daily limit 1 reached; reel/demo waits until tomorrow"
+    message = "Проєкт demo daily limit 1 reached; reel/demo waits until tomorrow"
     errors = {
         limited: ProjectDailyLimitError(message),
         held: ProjectApprovalError("Project 'demo' needs a tap"),
@@ -705,9 +707,9 @@ def test_project_daily_notices_are_deduplicated_on_berlin_day(monkeypatch, setti
     tasks.publish_reels(settings, conn)
     tasks.publish_reels(settings, conn)
     assert [call.args[0] for call in notifier.send_alert.call_args_list] == [
-        "Project disabled is disabled",
+        "Проєкт disabled вимкнено",
         message,
-        f"Project item {held.hex[:8]} held: Project 'demo' needs a tap",
+        f"Допис проєкту {held.hex[:8]} чекає: Project 'demo' needs a tap",
     ]
     now += timedelta(minutes=1)
     tasks.publish_reels(settings, conn)
@@ -738,7 +740,7 @@ def test_invalid_projects_config_allows_own_video_job(monkeypatch, settings):
     publish_items.assert_called_once()
     assert list(publish_items.call_args.args[1]) == [own_video]
     notifier.send_alert.assert_called_once_with(
-        "Project publishing held: config/projects.toml is invalid."
+        "Публікацію проєктів зупинено: config/projects.toml хибний."
     )
 
 

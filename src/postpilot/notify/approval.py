@@ -66,17 +66,17 @@ _SERIES_COMMAND = re.compile(
     r"^/(series_start|series_stop|series_next_cancel|series_next|series)"
     r"(?:@[a-zA-Z0-9_]+)?(?=\s|$)"
 )
-_SERIES_USAGE = "Usage: /series_start <repo> [parts (2-10)]"
-_SERIES_NEXT_USAGE = "Usage: /series_next <repo> [parts (2-10)]"
+_SERIES_USAGE = "Як: /series_start <repo> [частин (2-10)]"
+_SERIES_NEXT_USAGE = "Як: /series_next <repo> [частин (2-10)]"
 
 
 def _parts_label(parts: int | None) -> str:
-    return f"{parts} parts" if parts else "open-ended"
+    return f"частин: {parts}" if parts else "без кінця"
 
 
 _FAILURE_ACTIONS = {
-    "retry": (ItemState.PUBLISHING, "Retrying"),
-    "skipfail": (ItemState.SKIPPED, "Skipped"),
+    "retry": (ItemState.PUBLISHING, "Повторюю"),
+    "skipfail": (ItemState.SKIPPED, "Пропущено"),
 }
 _PROJECT_ACTIONS = {"papprove", "preject"}
 _EDIT_ACTIONS = {"eapprove", "ereject"}  # ADR 029 decision 5
@@ -86,9 +86,9 @@ _REPLY_RESULT_ACTIONS = {"rretry", "rskip", "rdelete"}  # ADR 030 decision 5, AD
 _VIDEO_ACTIONS = {"vapprove", "vreject", "vlinkedin"}
 _AWAITING = ItemState.AWAITING_APPROVAL
 _ACTIONS = {
-    "approve": (ItemState.APPROVED, "Approved"),
-    "skip": (ItemState.SKIPPED, "Skipped"),
-    "regen": (ItemState.DRAFT, "Regenerating"),
+    "approve": (ItemState.APPROVED, "Схвалено"),
+    "skip": (ItemState.SKIPPED, "Пропущено"),
+    "regen": (ItemState.DRAFT, "Переписую"),
 }
 
 
@@ -224,29 +224,29 @@ class ApprovalHandler:
         store = self.series
         try:
             if store is None:
-                reply = "Series commands are unavailable."
+                reply = "Команди серій недоступні."
             elif command in ("series_start", "series_next"):
                 reply = self._start_series(store, args, queue=command == "series_next")
             elif args:
-                reply = f"Usage: /{command}"
+                reply = f"Як: /{command}"
             elif command == "series_next_cancel":
                 cancelled = store.cancel_queued()
                 reply = (
-                    f"Queued series about {cancelled.repo} cancelled."
+                    f"Серію в черзі про {cancelled.repo} скасовано."
                     if cancelled
-                    else "No queued series."
+                    else "Серії в черзі немає."
                 )
             elif command == "series_stop":
                 stopped = store.stop()
                 reply = (
-                    f"Series about {stopped.repo} stopped after part {stopped.part - 1}."
+                    f"Серію про {stopped.repo} зупинено після частини {stopped.part - 1}."
                     if stopped
-                    else "No active series."
+                    else "Активної серії немає."
                 )
                 if stopped and (following := store.get_active()) is not None:
-                    reply += f"\nNext series started: {following.repo}."
+                    reply += f"\nПочато наступну серію: {following.repo}."
             elif active := store.get_active():
-                reply = f"Active series: {active.repo}, next part {active.part}"
+                reply = f"Активна серія: {active.repo}, наступна частина {active.part}"
                 if active.total_parts is not None:
                     reply += f"/{active.total_parts}"
                 if (queued := store.get_queued()) is not None:
@@ -254,14 +254,14 @@ class ApprovalHandler:
                         queued.total_parts
                     )
             else:
-                reply = "No active series."
+                reply = "Активної серії немає."
                 if posted := sorted(store.posted_repos()):
-                    reply += f"\nPosted repos: {', '.join(posted)}."
-                reply += "\nStart one with /series_start <repo> [parts]."
+                    reply += f"\nВже були: {', '.join(posted)}."
+                reply += "\nПочни через /series_start <repo> [частин]."
         except GitHubError:
-            reply = "GitHub check failed, series not started."
+            reply = "Перевірка GitHub не вдалася, серію не почато."
         except Error:
-            reply = "Series storage operation failed."
+            reply = "Не вдалося зберегти серію."
         _reply(self.api.send_message, chat_id, reply)
 
     def _start_series(self, store: SeriesStore, args: list[str], *, queue: bool) -> str:
@@ -301,27 +301,24 @@ class ApprovalHandler:
             if queue:
                 queued = store.queue(meta.name, parts)
                 return (
-                    f"Series queued: {queued.repo}, {_parts_label(parts)}. "
-                    "It starts when the active series ends."
+                    f"Серію поставлено в чергу: {queued.repo}, {_parts_label(parts)}. "
+                    "Почнеться, коли скінчиться активна."
                 )
             started = store.start(meta.name, parts)
         except ActiveSeriesExists:
             active = store.get_active()
             name = active.repo if active else args[0]
             return (
-                f"A series about {name} is already active. Stop it with /series_stop"
-                " or queue the next one with /series_next."
+                f"Серія про {name} вже йде. Зупини її через /series_stop"
+                " або постав наступну в чергу через /series_next."
             )
         except NoActiveSeries:
-            return "No active series. Start one with /series_start <repo> [parts]."
+            return "Активної серії немає. Почни через /series_start <repo> [частин]."
         except QueuedSeriesExists:
             waiting = store.get_queued()
             name = waiting.repo if waiting else args[0]
-            return (
-                f"A series about {name} is already queued. "
-                "Cancel it with /series_next_cancel."
-            )
-        return f"Series started: {started.repo}, {_parts_label(parts)}"
+            return f"Серія про {name} вже в черзі. Скасуй її через /series_next_cancel."
+        return f"Серію почато: {started.repo}, {_parts_label(parts)}"
 
     def _handle_profile_command(self, chat_id: int, command: str, text: str) -> None:
         if command == "advise":
@@ -332,17 +329,17 @@ class ApprovalHandler:
         try:
             if command == "profile_clear":
                 state.delete_linkedin_profile()
-                reply = "Profile cleared."
+                reply = "Профіль очищено."
             elif not text:
-                reply = f"Usage: /{command} <text>"
+                reply = f"Як: /{command} <текст>"
             else:
                 length = state.set_linkedin_profile(
                     text, append=command == "profile_add"
                 )
                 reply = (
-                    f"Profile saved ({length} characters)."
+                    f"Профіль збережено ({length} знаків)."
                     if length is not None
-                    else f"Profile exceeds the {PROFILE_LIMIT:,}-character limit."
+                    else f"Профіль довший за {PROFILE_LIMIT:,} знаків."
                 )
         except (Error, ValueError):
             raise RuntimeError("Profile storage operation failed.") from None
@@ -362,7 +359,7 @@ class ApprovalHandler:
                 item = self.repo.apply_pending_edit(sender, text, update_id=update_id)
             except EditTooLong:
                 self.api.send_message(
-                    chat_id, f"Edit exceeds the {LINKEDIN_TEXT_LIMIT}-character limit."
+                    chat_id, f"Правка довша за {LINKEDIN_TEXT_LIMIT} знаків."
                 )
                 return
             if item is None:
@@ -454,9 +451,9 @@ class ApprovalHandler:
                 item_id, message_id, retry
             )
             label = (
-                ("Retry queued" if retry else "Skipped")
+                ("Повтор поставлено в чергу" if retry else "Пропущено")
                 if changed
-                else "Already handled"
+                else "Вже оброблено"
             )
             send_callback_result(self.api, chat_id, message_id, label)
             if changed:
@@ -477,13 +474,13 @@ class ApprovalHandler:
             replies = ProjectReplyStore(self.project_store.conn)
             if action == "rdelete":
                 changed = replies.request_delete(item_id, message_id)
-                done = "Delete queued for the next run"
+                done = "Видалю під час наступного запуску"
             else:
                 retry = action == "rretry"
                 changed = replies.resolve_failed(item_id, message_id, retry)
-                done = "Retry queued" if retry else "Skipped"
+                done = "Повтор поставлено в чергу" if retry else "Пропущено"
             send_callback_result(
-                self.api, chat_id, message_id, done if changed else "Already handled"
+                self.api, chat_id, message_id, done if changed else "Вже оброблено"
             )
             if changed:
                 _reply(
@@ -505,7 +502,7 @@ class ApprovalHandler:
                 item_id, message_id, sender, approve
             )
             label = (
-                ("Reply approved" if approve else "Reply rejected")
+                ("Відповідь схвалено" if approve else "Відповідь відхилено")
                 if changed
                 else self._refused("r", item_id, message_id)
             )
@@ -529,7 +526,7 @@ class ApprovalHandler:
             approve = action == "eapprove"
             changed = edits.resolve_preview(item_id, message_id, sender, approve)
             label = (
-                ("Edit approved" if approve else "Edit rejected")
+                ("Правку схвалено" if approve else "Правку відхилено")
                 if changed
                 else self._refused("e", item_id, message_id)
             )
@@ -556,7 +553,7 @@ class ApprovalHandler:
                 item_id, message_id, sender, approve
             )
             label = (
-                ("Project approved" if approve else "Project rejected")
+                ("Випуск схвалено" if approve else "Випуск відхилено")
                 if changed
                 else self._refused("p", item_id, message_id)
             )
@@ -579,13 +576,15 @@ class ApprovalHandler:
             if type(chat_id) is not int or type(message_id) is not int:
                 return
             if action == "retry" and self.on_retry is None:
-                send_callback_result(self.api, chat_id, message_id, "Retry unavailable")
+                send_callback_result(
+                    self.api, chat_id, message_id, "Повтор недоступний"
+                )
                 return
             state, label = _FAILURE_ACTIONS[action]
             try:
                 self.repo.resolve_failed_item(item_id, state, message_id)
             except (IllegalTransition, KeyError):
-                send_callback_result(self.api, chat_id, message_id, "Already handled")
+                send_callback_result(self.api, chat_id, message_id, "Вже оброблено")
                 return
             send_callback_result(self.api, chat_id, message_id, label)
             _reply(
@@ -620,19 +619,17 @@ class ApprovalHandler:
                 for row in keyboard
                 for button in row
             ):
-                send_callback_result(self.api, chat_id, message_id, "Already handled")
+                send_callback_result(self.api, chat_id, message_id, "Вже оброблено")
                 return
             if action == "vlinkedin":
                 if type(chat_id) is not int or type(message_id) is not int:
                     send_callback_result(
-                        self.api, chat_id, message_id, "Invalid preview"
+                        self.api, chat_id, message_id, "Хибний перегляд"
                     )
                     return
                 linkedin = store.toggle_linkedin(item_id)
                 if linkedin is None:
-                    send_callback_result(
-                        self.api, chat_id, message_id, "Already handled"
-                    )
+                    send_callback_result(self.api, chat_id, message_id, "Вже оброблено")
                 else:
                     _reply(
                         self.api.edit_message_reply_markup,
@@ -648,19 +645,19 @@ class ApprovalHandler:
                 else store.reject(item_id, sender)
             )
             if not changed:
-                send_callback_result(self.api, chat_id, message_id, "Already handled")
+                send_callback_result(self.api, chat_id, message_id, "Вже оброблено")
             elif type(chat_id) is int and type(message_id) is int:
-                label = "Video approved" if approve else "Video rejected"
+                label = "Відео схвалено" if approve else "Відео відхилено"
                 _reply(self.api.edit_message_caption, chat_id, message_id, label)
             return
         item = self.repo.get_item(item_id)
         if item is None or item.state != _AWAITING or item.source == "project":
-            send_callback_result(self.api, chat_id, message_id, "Already handled")
+            send_callback_result(self.api, chat_id, message_id, "Вже оброблено")
             return
 
         # Telegram may replay the callback that was in flight when the poll died.
         if action == "regen" and item_id in self.recovered_regenerations:
-            send_callback_result(self.api, chat_id, message_id, "Already handled")
+            send_callback_result(self.api, chat_id, message_id, "Вже оброблено")
             return
 
         if (
@@ -675,9 +672,7 @@ class ApprovalHandler:
         if action == "regen" and (
             item.source in {"telegram", "own_video"} or self.on_regenerate is None
         ):
-            send_callback_result(
-                self.api, chat_id, message_id, "Regeneration is unavailable"
-            )
+            send_callback_result(self.api, chat_id, message_id, "Переписати не можна")
             return
 
         if action == "edit":
@@ -694,7 +689,7 @@ class ApprovalHandler:
             _reply(
                 self.api.send_message,
                 chat_id,
-                f"What should the new {lang.upper()} text say?",
+                f"Що має бути в новому тексті {lang.upper()}?",
             )
             return
 
@@ -715,7 +710,7 @@ class ApprovalHandler:
             )
         except IllegalTransition:
             trace("approval", "already-handled", item=item_id, action=action)
-            send_callback_result(self.api, chat_id, message_id, "Already handled")
+            send_callback_result(self.api, chat_id, message_id, "Вже оброблено")
             return
         trace("approval", "transition", item=item_id, action=action, state=state)
 
@@ -741,7 +736,7 @@ class ApprovalHandler:
         assert self.project_store is not None
         if pending.resent(self.project_store.conn, kind, id, message_id):
             return pending.RESENT
-        return "Already handled"
+        return "Вже оброблено"
 
     def send_pending(self, chat_id: int) -> None:
         """T45: /pending, every release waiting for him at the bottom of the chat."""
@@ -798,31 +793,31 @@ class ApprovalHandler:
                 return
             chosen = [row for row in rows if row[1] == id]
             if not chosen:
-                _reply(self.api.answer_callback_query, callback_id, "Already handled")
+                _reply(self.api.answer_callback_query, callback_id, "Вже оброблено")
                 return
         approve = not action.startswith(pending.REJECT_PREFIX)
         approved, skipped = [], []
         for kind, id, label in chosen:
-            tag = label.removeprefix("Approve ")
+            tag = label.removeprefix("Схвалити ").removeprefix("Approve ")
             if self._resolve_listed(kind, id, message_id, sender, approve):
                 approved.append(tag)
             else:
                 skipped.append(tag)
         if action != pending.ALL_ACTION:
-            done = "Approved" if approve else "Rejected"
+            done = "Схвалено" if approve else "Відхилено"
             _reply(
                 self.api.answer_callback_query,
                 callback_id,
                 f"{done} {approved[0]}"
                 if approved
-                else f"{skipped[0]}: handled or changed since this list",
+                else f"{skipped[0]}: вже оброблено або змінено після цього списку",
             )
         else:
             _reply(self.api.answer_callback_query, callback_id, "OK")
-            lines = [f"Approved {len(approved)}: {', '.join(approved) or '-'}"]
+            lines = [f"Схвалено {len(approved)}: {', '.join(approved) or '-'}"]
             if skipped:
                 lines.append(
-                    f"Skipped, handled or changed since this list: {', '.join(skipped)}"
+                    f"Пропущено, вже оброблені або змінені після цього списку: {', '.join(skipped)}"
                 )
             send_callback_result(self.api, chat_id, message_id, "\n".join(lines))
         _reply(
@@ -847,7 +842,7 @@ class ApprovalHandler:
             _reply(
                 self.api.answer_callback_query,
                 callback_id,
-                "Choose a TikTok privacy level first",
+                "Спершу вибери, хто бачитиме в TikTok",
             )
             return True
         return False
@@ -889,10 +884,10 @@ class ApprovalHandler:
                 )
             )
             if locked:
-                label = "TikTok choice locked at release time"
+                label = "Вибір для TikTok зафіксовано в час випуску"
                 state = None
             elif not open_for_choice:
-                _reply(self.api.answer_callback_query, callback_id, "Already handled")
+                _reply(self.api.answer_callback_query, callback_id, "Вже оброблено")
                 return
             else:
                 # Commit the mutation and inbox acknowledgement together.
@@ -934,7 +929,9 @@ class ApprovalHandler:
     def _redraft(self, id: UUID, chat_id: int, message_id: int) -> None:
         store, drafter = self.engagement, self.drafter
         if store is None:
-            send_callback_result(self.api, chat_id, message_id, "Redraft unavailable")
+            send_callback_result(
+                self.api, chat_id, message_id, "Інший варіант недоступний"
+            )
             return
         try:
             comment = store.get(id)
@@ -945,23 +942,31 @@ class ApprovalHandler:
             or comment.kind != "comment"
             or comment.telegram_message_id != message_id
         ):
-            send_callback_result(self.api, chat_id, message_id, "Comment unavailable")
+            send_callback_result(self.api, chat_id, message_id, "Коментар недоступний")
             return
         if comment.reply_status in ("SENT", "SENDING"):
-            send_callback_result(self.api, chat_id, message_id, "Reply already sent")
+            send_callback_result(
+                self.api, chat_id, message_id, "Відповідь уже надіслано"
+            )
             return
         if drafter is None or not comment.text:
-            send_callback_result(self.api, chat_id, message_id, "Redraft unavailable")
+            send_callback_result(
+                self.api, chat_id, message_id, "Інший варіант недоступний"
+            )
             return
         try:
             draft = drafter.redraft(comment.text, comment.reply_draft or "")
         except AIError:
             draft = None
         if not draft:
-            send_callback_result(self.api, chat_id, message_id, "Redraft unavailable")
+            send_callback_result(
+                self.api, chat_id, message_id, "Інший варіант недоступний"
+            )
             return
         if not self._save_engagement_draft(store, comment, draft, chat_id):
-            send_callback_result(self.api, chat_id, message_id, "Reply already sent")
+            send_callback_result(
+                self.api, chat_id, message_id, "Відповідь уже надіслано"
+            )
 
     def _edit_engagement_reply(self, chat_id: int, message_id: int, text: str) -> bool:
         store = self.engagement
@@ -975,13 +980,13 @@ class ApprovalHandler:
             return False
         draft = text.strip()
         if comment.reply_status in ("SENT", "SENDING"):
-            _reply(self.api.send_message, chat_id, "Reply already sent")
+            _reply(self.api.send_message, chat_id, "Відповідь уже надіслано")
         elif not draft:
-            _reply(self.api.send_message, chat_id, "Reply is empty")
+            _reply(self.api.send_message, chat_id, "Відповідь порожня")
         elif comment.channel == "threads" and len(draft) > THREADS_REPLY_LIMIT:
-            _reply(self.api.send_message, chat_id, "Reply exceeds 500 characters")
+            _reply(self.api.send_message, chat_id, "Відповідь довша за 500 знаків")
         elif not self._save_engagement_draft(store, comment, draft, chat_id):
-            _reply(self.api.send_message, chat_id, "Reply already sent")
+            _reply(self.api.send_message, chat_id, "Відповідь уже надіслано")
         return True
 
     def _save_engagement_draft(
@@ -1003,7 +1008,9 @@ class ApprovalHandler:
             return False
         text, keyboard = comment_message(comment)
         if comment.reply_status == "SENT":
-            text += f"\n\nSent: {escape(sent_link)}" if sent_link else "\n\nSent"
+            text += (
+                f"\n\nНадіслано: {escape(sent_link)}" if sent_link else "\n\nНадіслано"
+            )
         return _reply(
             self.api.edit_message_text,
             chat_id,
@@ -1030,9 +1037,9 @@ class ApprovalHandler:
             if claimed is None:
                 current = store.get(id)
                 answer: str | None = (
-                    "Already sent"
+                    "Вже надіслано"
                     if current and current.reply_status == "SENT"
-                    else "Sending in progress"
+                    else "Надсилаю"
                 )
             else:
                 answer = self._publish_engagement_reply(store, claimed, chat_id)
@@ -1047,13 +1054,13 @@ class ApprovalHandler:
         client = self.threads_reply_client() if self.threads_reply_client else None
         if client is None:
             store.mark_reply_failed(comment.id)
-            return "Threads token unavailable"
+            return "Токен Threads недоступний"
         container = comment.reply_container_id
         try:
             status = client.container_status(container) if container else None
             remote_id = None
             if status == "IN_PROGRESS":
-                return "Send uncertain, press again in 5 minutes"
+                return "Невідомо, чи надіслано: натисни ще раз через 5 хвилин"
             if status != "PUBLISHED":
                 if status != "FINISHED" or container is None:
                     container = client.create_reply_container(
@@ -1062,16 +1069,16 @@ class ApprovalHandler:
                     store.save_reply_container(comment.id, container)
                 remote_id = client.publish(container)
         except UncertainThreadsReply:
-            return "Send uncertain, press again in 5 minutes"
+            return "Невідомо, чи надіслано: натисни ще раз через 5 хвилин"
         except ThreadsReplyError as exc:
             store.mark_reply_failed(comment.id)
             if isinstance(exc, ThreadsReplyPermissionError):
-                return "Token lacks threads_manage_replies, re-issue it (runbook)"
-            return "Send failed"
+                return "Токену бракує threads_manage_replies, випусти новий (runbook)"
+            return "Не надіслано"
 
         store.mark_reply_sent(comment.id, remote_id, datetime.now(UTC))
         link = client.permalink(remote_id) if remote_id else None
         edited = self._edit_engagement_message(
             chat_id, replace(comment, reply_status="SENT"), link or comment.post_url
         )
-        return None if edited else "Sent"
+        return None if edited else "Надіслано"

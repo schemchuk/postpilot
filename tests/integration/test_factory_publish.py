@@ -355,7 +355,7 @@ def test_scan_refuses_changed_assets_for_published_reel(repo, conn, monkeypatch)
     files["video.mp4"] = b"changed mp4"
     scan()
     assert notify.send_alert.call_args.args[0].startswith(
-        f"Project {project.key} {tag} rejected: replacement refused: publishing has already started\n"
+        f"Проєкт {project.key} {tag} відхилено: replacement refused: publishing has already started\n"
     )
     assert store.get_by_item(item_id) == original
     assert item_id not in store.list_due_item_ids(NOW)
@@ -385,8 +385,8 @@ def test_factory_asset_failure_sends_retry_skip(repo, conn, job, failure, reason
     assert reason in notice[1]
     assert notice[2]["inline_keyboard"] == [
         [
-            {"text": "Retry", "callback_data": f"retry:{item_id}"},
-            {"text": "Skip", "callback_data": f"skipfail:{item_id}"},
+            {"text": "Повторити", "callback_data": f"retry:{item_id}"},
+            {"text": "Пропустити", "callback_data": f"skipfail:{item_id}"},
         ]
     ]
     job.run()

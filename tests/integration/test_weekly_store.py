@@ -161,7 +161,7 @@ def test_weekly_lookup_and_interrupted_query(conn):
 def test_regenerate_atomic_variant_replace(conn, monkeypatch, fail_second):
     weekly = WeeklyStore(conn)
     repo = ItemRepo(conn)
-    facts = {"link_allowed": False, "source_details": "Source: alpha"}
+    facts = {"link_allowed": False, "source_details": "Джерело: alpha"}
     week = WEEK + timedelta(weeks=13 + int(fail_second))
     item = weekly.create_drafted(week, "alpha", None, None, facts, "Old DE", "Old UA")
     repo.transition(item.id, ItemState.DRAFT)
@@ -188,7 +188,7 @@ def test_regenerate_atomic_variant_replace(conn, monkeypatch, fail_second):
     assert [variant.text for variant in repo.get_variants(item.id)] == expected
     if fail_second:
         notifier.send_alert.assert_called_once_with(
-            "Regeneration failed, previous draft kept (storage)"
+            "Переписати не вдалося, залишено попередню чернетку (storage)"
         )
     else:
         notifier.send_alert.assert_not_called()

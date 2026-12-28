@@ -126,36 +126,39 @@ def test_approval_previews_ask(source, length):
     assert_every_request_asks(api)
     text, markup = api.sent[-1]
     assert text.endswith(
-        "TikTok: choose who can see it before you approve.\n\n"
+        "TikTok: спершу вибери, хто його бачитиме, потім схвалюй.\n\n"
         + (
-            "Approve this post, edit it or skip it?"
+            "Схвалити цей допис, змінити його чи пропустити його?"
             if source == "telegram"
-            else "Approve this post, edit it, regenerate it or skip it?"
+            else "Схвалити цей допис, змінити його, переписати його чи пропустити його?"
         )
     )
-    assert {"Approve", "Edit", "Skip"} <= set(button_texts(markup))
+    assert {"Схвалити", "Змінити", "Пропустити"} <= set(button_texts(markup))
 
 
 @pytest.mark.parametrize("length", [10, 5000])
 def test_project_release_preview_asks(length):
     api = Recorder()
     Notifier(api, 1).send_project_preview(
-        uuid4(), None, "Project x reel/1", "x" * length, "y", tiktok_details="\nTikTok"
+        uuid4(), None, "Проєкт x reel/1", "x" * length, "y", tiktok_details="\nTikTok"
     )
     assert_every_request_asks(api)
-    assert api.sent[-1][0].endswith("\n\nApprove this release, or reject it?")
-    assert button_texts(api.sent[-1][1]) == ["Approve", "Reject"]
+    assert api.sent[-1][0].endswith("\n\nСхвалити цей випуск чи відхилити?")
+    assert button_texts(api.sent[-1][1]) == ["Схвалити", "Відхилити"]
 
 
 @pytest.mark.parametrize("length", [10, 4500])
 def test_edit_and_reply_previews_and_their_failures_ask(length):
     text, uuid = "z" * length, uuid4()
     cases = [
-        (lambda n: n.send_edit_preview(uuid, None, text), ["Approve", "Reject"]),
-        (lambda n: n.send_reply_preview(uuid, text), ["Approve", "Reject"]),
-        (lambda n: n.send_reply_result(text, uuid, "failed"), ["Retry", "Skip"]),
-        (lambda n: n.send_reply_result(text, uuid, "posted"), ["Keep", "Delete"]),
-        (lambda n: n.send_edit_result(text, uuid), ["Retry", "Skip"]),
+        (lambda n: n.send_edit_preview(uuid, None, text), ["Схвалити", "Відхилити"]),
+        (lambda n: n.send_reply_preview(uuid, text), ["Схвалити", "Відхилити"]),
+        (
+            lambda n: n.send_reply_result(text, uuid, "failed"),
+            ["Повторити", "Пропустити"],
+        ),
+        (lambda n: n.send_reply_result(text, uuid, "posted"), ["Залишити", "Видалити"]),
+        (lambda n: n.send_edit_result(text, uuid), ["Повторити", "Пропустити"]),
     ]
     for send, answers in cases:
         api = Recorder()
@@ -185,7 +188,7 @@ def test_publish_failure_video_preview_renewal_ask():
         api = Recorder()
         send(Notifier(api, 1))
         assert_every_request_asks(api)
-    assert button_texts(api.sent[-1][1]) == ["Renew LinkedIn token", "Not now"]
+    assert button_texts(api.sent[-1][1]) == ["Оновити токен LinkedIn", "Не зараз"]
 
 
 @pytest.mark.parametrize("caption", ["", "Hallo", "a" * 5000])
@@ -193,8 +196,8 @@ def test_tiktok_inbox_notice_asks(caption):
     api = Recorder()
     Notifier(api, 1).send_tiktok_draft(caption)
     assert_every_request_asks(api)
-    assert api.sent[-1][0].endswith("Posted it from your TikTok inbox?")
-    assert button_texts(api.sent[-1][1]) == ["Open TikTok", "Done"]
+    assert api.sent[-1][0].endswith("Виклав його зі вхідних TikTok?")
+    assert button_texts(api.sent[-1][1]) == ["Відкрити TikTok", "Готово"]
 
 
 def test_an_alert_with_buttons_must_ask():
@@ -203,7 +206,7 @@ def test_an_alert_with_buttons_must_ask():
     with pytest.raises(ValueError):
         Notifier(api, 1).send_alert("Auto release.", extra_rows=rows)
     Notifier(api, 1).send_alert(
-        "Auto release.", extra_rows=rows, question="Who can see it on TikTok?"
+        "Auto release.", extra_rows=rows, question="Хто бачитиме його в TikTok?"
     )
     assert_every_request_asks(api)
 
@@ -230,9 +233,15 @@ def event(channel: str, **fields) -> EngagementEvent:
 @pytest.mark.parametrize(
     "comment, answers",
     [
-        (event("threads"), ["Open post", "Another variant", "Send", "Skip"]),
-        (event("threads", reply_draft=None), ["Open post", "Another variant", "Skip"]),
-        (event("linkedin"), ["Open post", "Another variant", "Done"]),
+        (
+            event("threads"),
+            ["Відкрити допис", "Інший варіант", "Надіслати", "Пропустити"],
+        ),
+        (
+            event("threads", reply_draft=None),
+            ["Відкрити допис", "Інший варіант", "Пропустити"],
+        ),
+        (event("linkedin"), ["Відкрити допис", "Інший варіант", "Готово"]),
     ],
 )
 def test_reply_drafts_ask(comment, answers):
@@ -250,14 +259,14 @@ def test_own_video_steps_ask():
     for prompt, buttons in _INTAKE_PROMPTS.values():
         # Every step also has Cancel, so every step waits on its buttons.
         assert prompt.splitlines()[-1].endswith("?"), prompt
-        assert len(buttons) != 1 or buttons[0][0] == "Done"
+        assert len(buttons) != 1 or buttons[0][0] == "Готово"
     assert all(hint.endswith("?") for hint in _INTAKE_HINTS.values())
-    assert INTERVIEW_PROMPT.endswith("\n\nGenerate the post now, or skip this video?")
+    assert INTERVIEW_PROMPT.endswith("\n\nНаписати допис зараз чи пропустити це відео?")
     post = item("own_video")
     rows = tiktok_rows(post.id, creator(), TikTokSelection())
-    assert no_description_preview("no", "\nTikTok account: Creator", rows).endswith(
-        "TikTok: choose who can see it before you approve.\n\n"
-        "Approve this post or skip it?"
+    assert no_description_preview("no", "\nАкаунт TikTok: Creator", rows).endswith(
+        "TikTok: спершу вибери, хто його бачитиме, потім схвалюй.\n\n"
+        "Схвалити цей допис чи пропустити його?"
     )
 
 
@@ -272,7 +281,7 @@ def test_ack_answer_only_clears_the_buttons(sender, chat, cleared):
                 "id": "callback",
                 "from": {"id": sender},
                 "message": {"chat": {"id": chat}, "message_id": 5},
-                "data": ack_button("Done")["callback_data"],
+                "data": ack_button("Готово")["callback_data"],
             },
         }
     )

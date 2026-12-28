@@ -49,3 +49,9 @@ Since T23b (ADR 021) button presses reach the bot within seconds, so a step-by-s
 - Items without text are new for the Publisher and channels: Reels caption may be empty, LinkedIn and
   Threads are not targets for these items.
 - Still no auto-publishing: every path ends in a preview with Approve.
+
+## Amendment 2026-12-28 (T48)
+
+His word: the bot speaks Ukrainian. Decision 6's "Bot texts stay in English" is replaced: every text the
+bot writes to him (buttons, questions, notices, callback answers, the command menu) is Ukrainian. His posts,
+captions, names, commands and error details from networks stay as they are.

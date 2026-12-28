@@ -78,9 +78,9 @@ def test_allowed_text_is_translated_verbatim_and_previewed_once(repo):
     assert chat == CHAT
     assert ORIGINAL in preview and TRANSLATION in preview
     assert [button["text"] for button in markup["inline_keyboard"][0]] == [
-        "Approve",
-        "Edit",
-        "Skip",
+        "Схвалити",
+        "Змінити",
+        "Пропустити",
     ]
 
 
@@ -100,11 +100,11 @@ def test_ignored_messages_do_not_reach_pending_edits_or_model(repo, text, sender
 @pytest.mark.parametrize(
     "original,result,reply",
     [
-        ("я" * (LINKEDIN_TEXT_LIMIT + 1), TRANSLATION, "Original exceeds"),
-        (ORIGINAL, "a" * (LINKEDIN_TEXT_LIMIT + 1), "Translation exceeds"),
-        (ORIGINAL, AIError("private payload"), "Translation failed"),
-        (ORIGINAL, "  ", "Translation failed"),
-        (ORIGINAL, None, "Translation is not configured"),
+        ("я" * (LINKEDIN_TEXT_LIMIT + 1), TRANSLATION, "Оригінал довший"),
+        (ORIGINAL, "a" * (LINKEDIN_TEXT_LIMIT + 1), "Переклад довший"),
+        (ORIGINAL, AIError("private payload"), "Переклад не вдався"),
+        (ORIGINAL, "  ", "Переклад не вдався"),
+        (ORIGINAL, None, "Переклад не налаштовано"),
     ],
 )
 def test_rejected_messages_create_no_item(repo, original, result, reply):
@@ -140,7 +140,9 @@ def test_long_preview_sends_both_complete_variants(repo):
     Notifier(api, CHAT).send_preview(item, repo.get_variants(item.id))
     [(_, ua, first_markup), (_, de, second_markup)] = api.sent
     assert ua.endswith(original)
-    assert de.endswith(f"{translation}\n\nApprove this post, edit it or skip it?")
+    assert de.endswith(
+        f"{translation}\n\nСхвалити цей допис, змінити його чи пропустити його?"
+    )
     assert first_markup is None and second_markup is not None
 
 
@@ -155,7 +157,7 @@ def test_short_answers_are_not_posts(repo, text):
     repo.create_inbox_item.assert_not_called()
     assert not model.calls
     [(chat, reply, markup)] = api.sent
-    assert chat == CHAT and reply.startswith("Not a post") and markup is None
+    assert chat == CHAT and reply.startswith("Це не допис") and markup is None
 
 
 def test_five_words_are_a_post(repo):
