@@ -590,7 +590,7 @@ def test_real_commit_count_and_capped_payload(job, series):
         count, commits = project["commit_count"], project["commits"]
     assert count == job.commit_counts[name]
     assert len(commits) == 20
-    assert f"· {count} commits ·" in job.messages[0]
+    assert f"· комітів: {count} ·" in job.messages[0]
 
 
 @pytest.mark.parametrize("prompt", [POST_SYSTEM_PROMPT, SERIES_SYSTEM_PROMPT])

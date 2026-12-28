@@ -555,7 +555,7 @@ reply, "Done" for a LinkedIn draft or a TikTok inbox post, "Skip" a Threads comm
 renewal) is an `ack:<id>` button: it clears the buttons and changes nothing else. Long previews keep the
 question and the buttons on their last part; a sent reply has no buttons left. `notify/ask.py` holds
 `ask()`; `TelegramApi` logs a warning (and still sends) when a message with buttons has no question;
-`Notifier.send_alert` with buttons refuses to send without a question. Bot texts stay in English.
+`Notifier.send_alert` with buttons refuses to send without a question. Bot texts stay in English (until T48).
 ADRs: 022 (Retry / Skip), 029 (edit preview), 030 (reply preview), 026 (TikTok inbox), 013.
 Accept: tests (`tests/notify/test_ask.py`): every preview (text, GitHub, own video, project release, edit,
 reply), failure (publish, edit, reply), the video preview, the renewal prompt, the TikTok inbox notice, the
@@ -648,6 +648,18 @@ failure notice with Retry / Skip, as before. The TikTok draft card (caption, Don
 Accept: tests `tests/notify/test_summary.py`; `tests/integration/test_factory_publish.py`: one summary for
 a due release and none on the next run, none when all failed, a second after a retry brings Instagram out.
 
+**T48** (his word 2026-12-28: "зробити повідомлення бота українською"). Every text the bot writes to him
+is Ukrainian. Owner: claude-code. Reviewer: none. ADRs: 023 (amended: bot texts in Ukrainian).
+Covers: buttons, questions, callback answers, previews' headings, intake steps, project release, edit and
+reply notices, publish results and failures, token, video and weekly alerts, the `/` command menu.
+Stays as it is: his posts and captions, channel, account and file names, commands, error details that come
+from a network or a project's validation (they name fields), logs and CLI output. Code reads callback data,
+never button text; the one place that read a label (`Approve <tag>` in the `/pending` list) also takes the
+old English label, so lists already in the chat keep working. Shared words (weekdays, intake status) live
+in `notify/words.py`.
+Accept: unit tests assert the Ukrainian texts; every question still ends with "?" (T42);
+`postpilot set-bot-commands` run once after the merge so the menu is Ukrainian.
+
 ## Order
-T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39 -> T40 (asked by the producer) -> T41 -> T42 -> T43 (asked by the producer) -> T44 (found by history-en) -> T45 (found by history-en) -> T46 -> T47.
+T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39 -> T40 (asked by the producer) -> T41 -> T42 -> T43 (asked by the producer) -> T44 (found by history-en) -> T45 (found by history-en) -> T46 -> T47 -> T48.
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.
