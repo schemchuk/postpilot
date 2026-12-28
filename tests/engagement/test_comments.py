@@ -226,7 +226,7 @@ def test_cursor_advance_idempotency_silent_reactions_and_html(poll):
         42,
         "&lt;Actor&gt; · linkedin\n\n<i>&lt;comment&gt;</i>\n\n<code>&lt;draft&gt;</code>"
         "\n\nТвій власний текст відповіддю на це повідомлення замінить чернетку."
-        "\n\nPosted this draft on LinkedIn yourself, or want another variant?",
+        "\n\nСам виклав цю чернетку в LinkedIn чи хочеш інший варіант?",
         {
             "inline_keyboard": [
                 [

@@ -121,11 +121,13 @@ def test_invalid_expired_and_malformed_commands(setup):
     assert messages[-1][1]["text"] == FAILURE
     send(f"/renew example-code {expired} extra")
     assert (
-        messages[-1][1]["text"] == "Надішли /renew <code> <state> зі сторінки повернення."
+        messages[-1][1]["text"]
+        == "Надішли /renew <code> <state> зі сторінки повернення."
     )
     send("/renew")
     assert (
-        messages[-1][1]["text"] == "Надішли /renew <code> <state> зі сторінки повернення."
+        messages[-1][1]["text"]
+        == "Надішли /renew <code> <state> зі сторінки повернення."
     )
     manager.complete_renewal.assert_not_called()
     resumed.assert_not_called()

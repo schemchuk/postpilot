@@ -140,7 +140,7 @@ def test_approval_previews_ask(source, length):
 def test_project_release_preview_asks(length):
     api = Recorder()
     Notifier(api, 1).send_project_preview(
-        uuid4(), None, "Project x reel/1", "x" * length, "y", tiktok_details="\nTikTok"
+        uuid4(), None, "Проєкт x reel/1", "x" * length, "y", tiktok_details="\nTikTok"
     )
     assert_every_request_asks(api)
     assert api.sent[-1][0].endswith("\n\nСхвалити цей випуск чи відхилити?")
@@ -153,7 +153,10 @@ def test_edit_and_reply_previews_and_their_failures_ask(length):
     cases = [
         (lambda n: n.send_edit_preview(uuid, None, text), ["Схвалити", "Відхилити"]),
         (lambda n: n.send_reply_preview(uuid, text), ["Схвалити", "Відхилити"]),
-        (lambda n: n.send_reply_result(text, uuid, "failed"), ["Повторити", "Пропустити"]),
+        (
+            lambda n: n.send_reply_result(text, uuid, "failed"),
+            ["Повторити", "Пропустити"],
+        ),
         (lambda n: n.send_reply_result(text, uuid, "posted"), ["Залишити", "Видалити"]),
         (lambda n: n.send_edit_result(text, uuid), ["Повторити", "Пропустити"]),
     ]
@@ -203,7 +206,7 @@ def test_an_alert_with_buttons_must_ask():
     with pytest.raises(ValueError):
         Notifier(api, 1).send_alert("Auto release.", extra_rows=rows)
     Notifier(api, 1).send_alert(
-        "Auto release.", extra_rows=rows, question="Who can see it on TikTok?"
+        "Auto release.", extra_rows=rows, question="Хто бачитиме його в TikTok?"
     )
     assert_every_request_asks(api)
 
@@ -230,8 +233,14 @@ def event(channel: str, **fields) -> EngagementEvent:
 @pytest.mark.parametrize(
     "comment, answers",
     [
-        (event("threads"), ["Відкрити допис", "Інший варіант", "Надіслати", "Пропустити"]),
-        (event("threads", reply_draft=None), ["Відкрити допис", "Інший варіант", "Пропустити"]),
+        (
+            event("threads"),
+            ["Відкрити допис", "Інший варіант", "Надіслати", "Пропустити"],
+        ),
+        (
+            event("threads", reply_draft=None),
+            ["Відкрити допис", "Інший варіант", "Пропустити"],
+        ),
         (event("linkedin"), ["Відкрити допис", "Інший варіант", "Готово"]),
     ],
 )

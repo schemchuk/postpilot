@@ -197,8 +197,7 @@ def test_renewal_state_and_exchange():
         command = f"/renew mock-code {state}"
         assert handler.handle_message(1, 2, command)
         assert (
-            api.send_message.call_args.args[1]
-            == "Токен TikTok оновлено до 2027-11-26"
+            api.send_message.call_args.args[1] == "Токен TikTok оновлено до 2027-11-26"
         )
         assert handler.handle_message(1, 2, command)
         assert "не оновився" in api.send_message.call_args.args[1]
@@ -210,11 +209,11 @@ def test_renewal_state_and_exchange():
 @pytest.mark.parametrize(
     ("remaining", "error", "alert"),
     [
-        (29, None, "refresh token expires in 29 days"),
-        (30, None, "refresh token expires in 30 days"),
+        (29, None, "оновлення: токен спливає за 29 дн."),
+        (30, None, "оновлення: токен спливає за 30 дн."),
         (31, None, None),
-        (31, "invalid_grant", "consent missing or revoked, items will be held"),
-        (31, "server_error", "token refresh failed"),
+        (31, "invalid_grant", "згоди немає або її відкликано, дописи чекатимуть"),
+        (31, "server_error", "токен не оновився"),
         (None, None, None),
     ],
 )

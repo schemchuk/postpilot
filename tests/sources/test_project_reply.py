@@ -217,12 +217,12 @@ def test_auto_reply_sends_a_notice_without_buttons():
     replies.save.assert_called_once()
     text, *rest = api.send_message.call_args.args[1:]
     assert (
-        "Project example reply/005-c1 · replies on reel/005 · Fri 04.12 13:00 Berlin · new"
+        "Проєкт example reply/005-c1 · відповідь під reel/005 · Пт 04.12 13:00 за Берліном · новий"
         in text
     )
-    assert f"Comment: {COMMENT}" in text
+    assert f"Коментар: {COMMENT}" in text
     assert f"youtube: https://www.youtube.com/watch?v=abc_123&lc={COMMENT}" in text
-    assert f"Reply (as written, no AI label):\n{REPLY}\n" in text
+    assert f"Відповідь (як написано, без позначки ШІ):\n{REPLY}\n" in text
     assert not rest or rest[0] is None
     items.save_item.assert_not_called()
     replies.set_preview_message.assert_not_called()
@@ -232,7 +232,7 @@ def test_tap_reply_sends_a_preview_with_reply_buttons():
     ok, replies, _, api, reply_uuid = scan(replace(PROJECT, approval="tap"), files())
     assert ok
     text, markup = api.send_message.call_args.args[1:]
-    assert f"Comment: {COMMENT}" in text and REPLY in text
+    assert f"Коментар: {COMMENT}" in text and REPLY in text
     assert markup["inline_keyboard"] == [
         [
             {"text": "Схвалити", "callback_data": f"rapprove:{reply_uuid}"},
@@ -258,7 +258,7 @@ def test_rejection_is_recorded_and_notified_once(status):
     items.record_rejection.assert_called_once()
     assert api.send_message.call_count == 1
     message = api.send_message.call_args.args[1]
-    assert message.startswith("Project example reply/005-c1 rejected:")
+    assert message.startswith("Проєкт example reply/005-c1 відхилено:")
 
 
 def test_seen_reply_is_not_read_again():

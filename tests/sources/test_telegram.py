@@ -140,7 +140,9 @@ def test_long_preview_sends_both_complete_variants(repo):
     Notifier(api, CHAT).send_preview(item, repo.get_variants(item.id))
     [(_, ua, first_markup), (_, de, second_markup)] = api.sent
     assert ua.endswith(original)
-    assert de.endswith(f"{translation}\n\nСхвалити цей допис, змінити його чи пропустити його?")
+    assert de.endswith(
+        f"{translation}\n\nСхвалити цей допис, змінити його чи пропустити його?"
+    )
     assert first_markup is None and second_markup is not None
 
 

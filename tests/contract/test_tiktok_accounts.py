@@ -139,7 +139,7 @@ def renewal_handler(store, client, api):
 def renew(handler, api) -> str:
     assert handler.handle_message(1, 2, f"/renew {ACCOUNT.name}")
     button = api.send_message.call_args.args[2]["inline_keyboard"][0][0]
-    assert button["text"] == "Renew TikTok @plitkivtsi token"
+    assert button["text"] == "Оновити токен TikTok @plitkivtsi"
     (state,) = parse_qs(httpx.URL(button["url"]).query.decode())["state"]
     assert state.startswith(f"{ACCOUNT.name}.")
     return state
@@ -349,10 +349,12 @@ def test_draft_notice_names_the_account():
         "text", channel="tiktok-plitkivtsi (tiktok.com/@plitkivtsi)"
     )
     assert api.send_message.call_args.args[1].startswith(
-        "tiktok-plitkivtsi (tiktok.com/@plitkivtsi): in your TikTok inbox"
+        "tiktok-plitkivtsi (tiktok.com/@plitkivtsi): відео у вхідних TikTok"
     )
     Notifier(api, 1).send_tiktok_draft("text")
-    assert api.send_message.call_args.args[1].startswith("tiktok: in your TikTok inbox")
+    assert api.send_message.call_args.args[1].startswith(
+        "tiktok: відео у вхідних TikTok"
+    )
 
 
 def test_draft_button_opens_the_account_profile():
@@ -455,5 +457,5 @@ def test_check_tokens_prompts_renewal_for_a_missing_account_token(monkeypatch):
         ACCOUNT.name
     ]
     alert, prompt = [c.args for c in api.send_message.call_args_list]
-    assert alert[1] == "tiktok-plitkivtsi (tiktok.com/@plitkivtsi): token missing"
-    assert prompt[1].startswith("Renew TikTok @plitkivtsi token.")
+    assert alert[1] == "tiktok-plitkivtsi (tiktok.com/@plitkivtsi): токена немає"
+    assert prompt[1].startswith("Оновити токен TikTok @plitkivtsi.")

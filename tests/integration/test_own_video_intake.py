@@ -142,7 +142,7 @@ def test_reply_join_dedupe_and_unknown_fallback(bot, conn, media, monkeypatch):
     )
     event(action=f"own:gen:{video_row(conn, media)[0]}")
     assert video_row(conn, media)[3] == "generated"
-    assert "AI label: no" in api.send_message.call_args.args[1]
+    assert "позначка ШІ: ні" in api.send_message.call_args.args[1]
 
 
 @pytest.mark.parametrize("step", ["AI", "JSON", "humanizer", "length"])
@@ -162,7 +162,7 @@ def test_generation_failure(bot, conn, media, monkeypatch, step):
     assert video_row(conn, media)[3:] == ("collecting", None)
     assert (
         api.send_message.call_args.args[1]
-        == f"Generation failed ({step}), press Generate again."
+        == f"Допис не написано ({step}), натисни «Написати» ще раз."
     )
     with conn.transaction():
         assert conn.execute("SELECT count(*) FROM items").fetchone() == before
@@ -185,7 +185,7 @@ def test_generation_regeneration_and_approval(bot, conn, repo, media, monkeypatc
     assert [v.text for v in repo.get_variants(item_id)] == ["Deutsch", "Українська"]
     api.send_video.assert_called_once_with(12, "file")
     preview = api.send_message.call_args.args[1]
-    assert "Channels: LinkedIn DE, Threads\nВласне відео · позначка ШІ: yes" in preview
+    assert "Канали: LinkedIn DE, Threads\nВласне відео · позначка ШІ: так" in preview
     assert "UA (не публікується: LinkedIn UA на паузі)\nУкраїнська" in preview
     assert "Reels пропущено: відео триває 91 s (3-90 s allowed)" in preview
 

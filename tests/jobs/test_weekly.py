@@ -258,7 +258,7 @@ def test_preview_failure_leaves_saved_draft_and_retries_telegram_only(
 
     assert job.repo.get_item(job.item.id) == job.item
     assert job.weekly.get.return_value.facts["source_details"] == (
-        "Source: alpha · 1 commits · link allowed"
+        "Джерело: alpha · комітів: 1 · посилання дозволено"
     )
     assert job.variants == {"de": DE, "ua": UA}
     assert len(model.calls) == 5
@@ -310,9 +310,9 @@ def test_no_activity_reports_excluded_repos(job, excluded):
         WEEK, "no_activity", None, {"excluded_repos": excluded}
     )
     job.model_factory.assert_not_called()
-    message = "No weekly post this week: no new public project with commits."
+    message = "Цього тижня допису немає: немає нового публічного проєкту з комітами."
     if excluded:
-        message += "\nActive, already posted: alpha, beta. Use /series to continue one."
+        message += "\nАктивні, про них уже був допис: alpha, beta. Продовжити один можна через /series."
     assert job.messages == [message]
 
 
@@ -332,7 +332,7 @@ def test_generation_payload_and_preview(job, in_series):
             {"part": 1, "post_de": "German", "post_uk": "Ukrainian"}
         ]
         assert job.messages[0].endswith(
-            "Source: alpha · part 2/3 · 0 commits · link allowed" + ASK
+            "Джерело: alpha · частина 2/3 · комітів: 0 · посилання дозволено" + ASK
         )
     else:
         assert system == POST_SYSTEM_PROMPT
@@ -340,7 +340,7 @@ def test_generation_payload_and_preview(job, in_series):
         assert [project["name"] for project in payload["projects"]] == ["alpha"]
         assert len(payload["projects"][0]["readme_excerpt"]) == 1500
         assert job.messages[0].endswith(
-            "Source: alpha · 1 commits · link allowed" + ASK
+            "Джерело: alpha · комітів: 1 · посилання дозволено" + ASK
         )
     assert job.variants == {"de": DE, "ua": UA}
     job.weekly.expire_older.assert_called_once_with(job.item.id)
@@ -378,12 +378,12 @@ def test_model_skip(job, in_series, queued):
         "alpha",
         "No story",
     )
-    expected = "No weekly post this week (alpha): No story"
+    expected = "Цього тижня допису немає (alpha): No story"
     if series:
         job.series.complete.assert_called_once_with(series_id=series.id)
-        expected += "\nThe series about alpha ended."
+        expected += "\nСерію про alpha завершено."
         if queued:
-            expected += "\nNext series started: beta."
+            expected += "\nПочато наступну серію: beta."
     else:
         job.series.complete.assert_not_called()
     assert job.messages == [expected]
@@ -468,7 +468,7 @@ def test_blocked_link_absent_from_payload_and_preview_text(job):
     assert "url" not in json.loads(model.calls[0][1])["projects"][0]
     assert URL not in model.calls[1][1]
     assert URL not in job.messages[0]
-    assert "link blocked: missing_license" in job.messages[0]
+    assert "посилання заблоковано: missing_license" in job.messages[0]
 
 
 @pytest.mark.parametrize("status", [200, 500])
@@ -495,7 +495,7 @@ def test_shortio_attribution_and_fallback(job, status):
 
 
 def test_preview_reserves_space_for_series_source(job):
-    source = "Source: alpha · part 2/3 · 0 commits · link allowed"
+    source = "Джерело: alpha · частина 2/3 · комітів: 0 · посилання дозволено"
     variants = [Variant(job.item.id, lang, "x" * 3000) for lang in ("de", "ua")]
     preview = render_preview(
         job.item, variants, source_details=source, question=ASK.strip()
@@ -624,7 +624,7 @@ def test_draft_weekly_failure_alert_is_safe(job, scripted, step):
 
 @pytest.fixture
 def regeneration(job, monkeypatch):
-    source = "Source: alpha · part 2/3 · 21 commits · link allowed"
+    source = "Джерело: alpha · частина 2/3 · комітів: 21 · посилання дозволено"
     payload = {"part": 2, "previous_parts": [], "recent_commits": ["A commit"]}
     job.model_factory.side_effect = None
     job.model_factory.return_value = ScriptedModel()
@@ -754,7 +754,7 @@ def test_regeneration_failure_keeps_previous_preview(
     poll(job)
     assert job.variants == {"de": "Old German", "ua": "Old Ukrainian"}
     alert, preview, series_reply = job.messages
-    assert alert == f"Regeneration failed, previous draft kept ({step})"
+    assert alert == f"Переписати не вдалося, залишено попередню чернетку ({step})"
     assert "Old German" in preview and "Old Ukrainian" in preview
     assert preview.endswith(job.source + ASK)
     assert series_reply.startswith("Активної серії немає.")
@@ -783,7 +783,10 @@ def test_regenerate_rolls_back_replace_errors(regeneration, failure):
         job.links.save_link.side_effect = Error("private database detail")
     poll(job)
     assert job.variants == {"de": "Old German", "ua": "Old Ukrainian"}
-    assert job.messages[0] == f"Regeneration failed, previous draft kept ({failure})"
+    assert (
+        job.messages[0]
+        == f"Переписати не вдалося, залишено попередню чернетку ({failure})"
+    )
     assert job.messages[1].endswith(job.source + ASK)
 
 
@@ -803,7 +806,7 @@ def test_regeneration_without_weekly_row(regeneration):
     job = regeneration
     job.weekly.get_by_item.return_value = None
     poll(job)
-    assert job.messages == ["Regeneration is unavailable for this item"]
+    assert job.messages == ["Цей допис переписати не можна"]
 
 
 def test_poll_restores_interrupted_draft_before_processing_replayed_callback(
@@ -815,7 +818,7 @@ def test_poll_restores_interrupted_draft_before_processing_replayed_callback(
     poll(job)
     alert, preview, refusal = job.messages
     assert refusal == "Вже оброблено"
-    assert alert == "Regeneration interrupted, previous draft kept"
+    assert alert == "Переписування перервано, залишено попередню чернетку"
     assert "Old German" in preview and preview.endswith(job.source + ASK)
     method, body = job.telegram_calls[-1]
     assert method == "sendMessage"
@@ -829,7 +832,10 @@ def test_length_is_checked_after_humanizer(regeneration, monkeypatch):
     monkeypatch.setattr(humanizer, "MAX_CHARS", 4000)
     script(job, None, f"{DE} {'x' * 3001}", VERDICT, UA, VERDICT)
     poll(job)
-    assert job.messages[0] == "Regeneration failed, previous draft kept (length (de))"
+    assert (
+        job.messages[0]
+        == "Переписати не вдалося, залишено попередню чернетку (length (de))"
+    )
     assert job.variants == {"de": "Old German", "ua": "Old Ukrainian"}
 
 
@@ -852,8 +858,12 @@ def test_planned_part_skips_ai_and_applies_link_policy(job, allowed, monkeypatch
         lang: f"{text}\n{URL}" if allowed else text
         for lang, text in (("de", DE), ("ua", UA))
     }
-    status = "link allowed" if allowed else "link blocked: missing_license"
-    source = f"Source: alpha · part 2/3 · planned text · 0 commits · {status}"
+    status = (
+        "посилання дозволено" if allowed else "посилання заблоковано: missing_license"
+    )
+    source = (
+        f"Джерело: alpha · частина 2/3 · запланований текст · комітів: 0 · {status}"
+    )
     assert job.weekly.create_drafted.call_args.args[4] == {
         "prompt": "planned",
         "repo_url": URL,
@@ -892,7 +902,7 @@ def test_regenerate_planned_part_resends_stored_preview(regeneration, has_key):
 
     model.complete.assert_not_called()
     alert, preview = job.messages
-    assert alert == "Regeneration is unavailable for a planned part"
+    assert alert == "Заплановану частину переписати не можна"
     assert preview.endswith(job.source + ASK)
     assert all(text in preview for text in job.variants.values())
     job.repo.update_variant_text.assert_not_called()
@@ -923,7 +933,7 @@ def test_draft_traces_steps_without_post_text(job, capsys, in_series):
 REJECTED = json.dumps(
     {"ai_score": 5, "passed": False, "issues": ["Stiff"], "unsupported_facts": []}
 )
-SOFT_WARNING = "Humanizer {}: not passed (score 5), check the text"
+SOFT_WARNING = "Humanizer {}: не пройдено (оцінка 5), перевір текст"
 
 
 def test_reviewer_rejection_still_drafts_with_warning(job):
@@ -942,6 +952,6 @@ def test_regenerate_shows_fresh_soft_warning(regeneration):
     script(job, None, DE, VERDICT, *([UA, REJECTED] * 3))
     poll(job)
     assert job.variants == {"de": DE, "ua": UA}
-    preview = next(m for m in job.messages if "Source: alpha" in m)
+    preview = next(m for m in job.messages if "Джерело: alpha" in m)
     assert SOFT_WARNING.format("UA") in preview
     assert SOFT_WARNING.format("DE") not in preview

@@ -85,7 +85,7 @@ def test_own_video_humanizer_preview(rule_clean):
         repo.add_variant.assert_any_call(item.id, "de", de)
         repo.add_variant.assert_any_call(item.id, "ua", ua)
         preview = api.send_message.call_args.args[1]
-        assert "Humanizer DE: not passed (score 5), check the text" in preview
+        assert "Humanizer DE: не пройдено (оцінка 5), перевір текст" in preview
         assert "Humanizer UA" not in preview
         inbox.preview(12, item)
         assert "Humanizer DE" not in api.send_message.call_args.args[1]
@@ -93,7 +93,7 @@ def test_own_video_humanizer_preview(rule_clean):
         repo.create_item.assert_not_called()
         api.send_video.assert_not_called()
         api.send_message.assert_called_with(
-            12, "Generation failed (humanizer), press Generate again."
+            12, "Допис не написано (humanizer), натисни «Написати» ще раз."
         )
 
 
@@ -181,9 +181,7 @@ def test_guided_intake_takes_plain_reply_before_engagement_and_s2(monkeypatch):
         },
     }
     handler.handle_update(update)
-    api.send_message.assert_called_once_with(
-        12, "Яке це відео: власне чи створене ШІ?"
-    )
+    api.send_message.assert_called_once_with(12, "Яке це відео: власне чи створене ШІ?")
     own.store.claim_update.assert_called_once_with(1)
     engagement_edit.assert_not_called()
     inbox.handle_text.assert_not_called()
@@ -258,7 +256,7 @@ def test_own_video_tiktok_preview(monkeypatch, description, mode):
     inbox.store.get.return_value = video
     inbox.preview(12, item)
     _, text, markup = api.send_message.call_args.args
-    assert "AI label: yes" in text
+    assert "позначка ШІ: так" in text
     rows = markup["inline_keyboard"]
     if mode == "direct":
         assert "Акаунт TikTok: Creator" in text

@@ -120,7 +120,7 @@ def test_check_tokens_deduplicates_daily_alert_and_renewal(
     tasks.check_tokens(settings, None)
     tasks.check_tokens(settings, None)
     assert api.send_message.call_count == 2
-    assert "token missing" in api.send_message.call_args_list[0].args[1]
+    assert "токена немає" in api.send_message.call_args_list[0].args[1]
     assert "Оновити токен LinkedIn" in api.send_message.call_args_list[1].args[1]
     now += timedelta(days=1)
     tasks.check_tokens(settings, None)
@@ -668,9 +668,9 @@ def test_poll_advice_after_approval_and_publish(
         assert not model_calls
         api.send_document.assert_not_called()
         expected = (
-            "No profile stored. Send /profile <текст> first."
+            "Профіль не збережено. Спершу надішли /profile <текст>."
             if mode == "missing"
-            else "Profile advice requires an AI key."
+            else "Для порад щодо профілю потрібен ключ ШІ."
         )
         api.send_message.assert_called_once_with(chat["id"], expected)
     else:
@@ -681,14 +681,14 @@ def test_poll_advice_after_approval_and_publish(
                 chat["id"],
                 "profile-advice-2025-01-02.md",
                 "# Поради".encode(),
-                caption="Profile advice",
+                caption="Поради щодо профілю",
             )
         else:
             api.send_document.assert_not_called()
         if mode == "ok":
             api.send_message.assert_not_called()
         else:
-            api.send_message.assert_called_once_with(chat["id"], "Advice failed")
+            api.send_message.assert_called_once_with(chat["id"], "Порад не вийшло")
             assert "Profile advisor failed (" in caplog.text
 
 

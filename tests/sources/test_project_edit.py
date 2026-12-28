@@ -252,12 +252,12 @@ def test_auto_edit_sends_a_notice_without_buttons():
     api.send_photo.assert_called_once_with(7, PNG)
     text, *rest = api.send_message.call_args.args[1:]
     assert (
-        "Project example edit/005-1 · edits reel/005 · Fri 04.12 13:00 Berlin · new"
+        "Проєкт example edit/005-1 · правка reel/005 · Пт 04.12 13:00 за Берліном · новий"
         in text
     )
     assert "youtube: https://www.youtube.com/shorts/abc_123" in text
-    assert "New title: Neuer Titel" in text and "New cover: yes" in text
-    assert "Description: unchanged" in text
+    assert "Новий заголовок: Neuer Titel" in text and "Нова обкладинка: так" in text
+    assert "Опис: без змін" in text
     assert not rest or rest[0] is None
     items.save_item.assert_not_called()
     edits.set_preview_message.assert_not_called()
@@ -291,7 +291,7 @@ def test_rejection_is_recorded_and_notified(status):
     assert ok
     items.record_rejection.assert_called_once()
     message = api.send_message.call_args.args[1]
-    assert message.startswith("Project example edit/005-1 rejected:")
+    assert message.startswith("Проєкт example edit/005-1 відхилено:")
 
 
 def test_edit_tags_are_ignored_without_the_kind():

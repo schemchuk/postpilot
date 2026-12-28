@@ -107,7 +107,7 @@ def test_preview_and_keyboard():
     )
     assert preview.startswith(
         f"Допис {item_id.hex[:8]} · github\n"
-        "Channels: LinkedIn DE, Threads\n\nDE\nHallo\n\n"
+        "Канали: LinkedIn DE, Threads\n\nDE\nHallo\n\n"
         "UA (не публікується: LinkedIn UA на паузі)\n"
     )
     assert len(preview) == 4096
@@ -212,9 +212,9 @@ def test_own_video_preview_lists_youtube(interview):
     preview = api.send_message.call_args.args[1]
     targets = "Instagram, Facebook, YouTube, TikTok"
     if interview:
-        assert f"Channels: LinkedIn DE, Threads, {targets}" in preview
+        assert f"Канали: LinkedIn DE, Threads, {targets}" in preview
     else:
-        assert f"Own video · no description · {targets}" in preview
+        assert f"Власне відео · без опису · {targets}" in preview
 
 
 @pytest.mark.parametrize(
@@ -230,7 +230,7 @@ def test_tiktok_draft_notice_preserves_caption_within_message_limit(caption):
         assert messages == [f"{heading}\nБез підпису.\n\n{question}"]
         return
     note = (
-        f"Caption is {len(caption)} chars, TikTok allows 2200."
+        f"Підпис має {len(caption)} знаків, TikTok дозволяє 2200."
         if len(caption) > 2200
         else ""
     )
@@ -258,7 +258,7 @@ def test_tiktok_draft_notice_has_its_buttons_on_the_question_only(caption):
     assert buttons[0] == {"text": "Відкрити TikTok", "url": "https://www.tiktok.com/"}
     assert buttons[1]["text"] == "Готово"
     assert buttons[1]["callback_data"].startswith("ack:")
-    assert calls[0].args[1].startswith("tiktok-x (@x): in your TikTok inbox")
+    assert calls[0].args[1].startswith("tiktok-x (@x): відео у вхідних TikTok")
     assert calls[-1].args[1].endswith("\n\nВиклав його зі вхідних TikTok?") or (
         calls[-1].args[1] == "Виклав його зі вхідних TikTok?"
     )

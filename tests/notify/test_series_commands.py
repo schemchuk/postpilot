@@ -85,7 +85,7 @@ def test_no_active_series(bot, posted):
     store.posted_repos.return_value = posted
     expected = "Активної серії немає.\n"
     if posted:
-        expected += "Posted repos: a, b.\n"
+        expected += "Вже були: a, b.\n"
     send("/series").assert_called_once_with(
         CHAT, expected + "Почни через /series_start <repo> [частин]."
     )
@@ -156,8 +156,8 @@ def test_conflicting_active_series(bot, concurrent_start):
         store.get_active.return_value = active
     send("/series_start alpha").assert_called_once_with(
         CHAT,
-        "A series about alpha is already active. Stop it with /series_stop"
-        " or queue the next one with /series_next.",
+        "Серія про alpha вже йде. Зупини її через /series_stop"
+        " або постав наступну в чергу через /series_next.",
     )
     assert factory.called is concurrent_start
 
@@ -168,7 +168,9 @@ def test_stop_series(bot, active):
     store.stop.return_value = series(3) if active else None
     send("/series_stop@my_bot").assert_called_once_with(
         CHAT,
-        "Серію про alpha зупинено після частини 2." if active else "Активної серії немає.",
+        "Серію про alpha зупинено після частини 2."
+        if active
+        else "Активної серії немає.",
     )
     factory.assert_not_called()
 
@@ -176,9 +178,7 @@ def test_stop_series(bot, active):
 def test_series_storage_error_replied_to(bot):
     send, store, _, _ = bot
     store.stop.side_effect = Error("private detail")
-    send("/series_stop").assert_called_once_with(
-        CHAT, "Не вдалося зберегти серію."
-    )
+    send("/series_stop").assert_called_once_with(CHAT, "Не вдалося зберегти серію.")
 
 
 def test_other_user_cannot_control_series(bot):
@@ -196,7 +196,8 @@ def test_active_series_shows_queue(bot):
     store.get_active.return_value = series(5)
     store.get_queued.return_value = queued(None)
     send("/series").assert_called_once_with(
-        CHAT, "Активна серія: alpha, наступна частина 3/5\nQueued next: alpha, без кінця"
+        CHAT,
+        "Активна серія: alpha, наступна частина 3/5\nQueued next: alpha, без кінця",
     )
 
 
@@ -287,5 +288,5 @@ def test_stop_starts_queued_series(bot):
         uuid4(), "beta", 1, 5, date(2026, 11, 21), "active"
     )
     send("/series_stop").assert_called_once_with(
-        CHAT, "Серію про alpha зупинено після частини 2.\nNext series started: beta."
+        CHAT, "Серію про alpha зупинено після частини 2.\nПочато наступну серію: beta."
     )

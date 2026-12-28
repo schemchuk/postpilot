@@ -673,7 +673,7 @@ def publish_reels(
             else:
                 daily_notice(
                     f"projects:held:{item_id}",
-                    f"Project item {item_id.hex[:8]} held: {error}",
+                    f"Допис проєкту {item_id.hex[:8]} чекає: {error}",
                 )
 
         project_items = ProjectItemStore(conn)
@@ -692,7 +692,7 @@ def publish_reels(
             if not project.enabled:
                 daily_notice(
                     f"projects:disabled:{project.key}",
-                    f"Project {project.key} is disabled",
+                    f"Проєкт {project.key} вимкнено",
                 )
         youtube_tokens: dict[str, str | None] = {}
         tiktok_tokens: dict[str, str | None] = {}
@@ -1447,9 +1447,9 @@ def draft_weekly(settings: Settings, conn: Connection[TupleRow]) -> None:
             reasons=list(safety.reasons),
         )
         url = f"https://github.com/{settings.github_owner}/{name}"
-        source = f"Source: {name}"
+        source = f"Джерело: {name}"
         if series is not None:
-            source += f" · part {series.part}"
+            source += f" · частина {series.part}"
             if series.total_parts is not None:
                 source += f"/{series.total_parts}"
         payload: dict[str, object]
@@ -1458,7 +1458,7 @@ def draft_weekly(settings: Settings, conn: Connection[TupleRow]) -> None:
             if planned is not None:
                 assert series is not None
                 prompt = "planned"
-                source += " · planned text"
+                source += " · запланований текст"
                 payload = {
                     "repo": name,
                     "part": series.part,
@@ -1539,11 +1539,11 @@ def draft_weekly(settings: Settings, conn: Connection[TupleRow]) -> None:
             return
 
         link_status = (
-            "link allowed"
+            "посилання дозволено"
             if safety.allowed
-            else f"link blocked: {', '.join(safety.reasons)}"
+            else f"посилання заблоковано: {', '.join(safety.reasons)}"
         )
-        source_details = f"{source} · {len(commits)} commits · {link_status}"
+        source_details = f"{source} · комітів: {len(commits)} · {link_status}"
         facts["source_details"] = source_details
         if warnings:
             facts["humanizer_warnings"] = warnings

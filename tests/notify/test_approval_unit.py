@@ -216,14 +216,12 @@ def test_profile_commands_preserve_text_and_only_reply_with_length(caplog):
     send("/profile   ")
     api.send_message.assert_called_with(CHAT, "Як: /profile <текст>")
     send("/profile_add")
-    api.send_message.assert_called_with(CHAT, "Як: /profile_add <text>")
+    api.send_message.assert_called_with(CHAT, "Як: /profile_add <текст>")
     assert state.profile == "private\nбіографія\nnext\nline"
     send("/profile " + "я" * 20_000)
     assert state.profile == "я" * 20_000
     send("/profile_add overflow")
-    api.send_message.assert_called_with(
-        CHAT, "Profile exceeds the 20,000-character limit."
-    )
+    api.send_message.assert_called_with(CHAT, "Профіль довший за 20,000 знаків.")
     send("/profile " + "x" * 20_001)
     assert state.profile == "я" * 20_000
     send("/profile_clear@SampleBot")

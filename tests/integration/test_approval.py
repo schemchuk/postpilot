@@ -151,7 +151,9 @@ def test_resolve_failed_item(repo, action, source):
     api.answer_callback_query.assert_not_called()
     assert api.send_message.call_args_list == [
         call(
-            CHAT, "Повторюю" if action == "retry" else "Пропущено", reply_to_message_id=11
+            CHAT,
+            "Повторюю" if action == "retry" else "Пропущено",
+            reply_to_message_id=11,
         ),
         call(CHAT, "Вже оброблено", reply_to_message_id=11),
     ]

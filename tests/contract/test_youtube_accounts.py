@@ -316,7 +316,7 @@ def test_check_tokens_checks_every_youtube_account(monkeypatch):
     ]
     message = notifier.send_alert.call_args.args[0]
     assert message.startswith(
-        "youtube-plitkivtsi (youtube.com/@plitkivtsi): token missing"
+        "youtube-plitkivtsi (youtube.com/@plitkivtsi): токена немає"
     )
     assert message.endswith(
         "postpilot youtube-import-token --account youtube-plitkivtsi"

@@ -217,14 +217,14 @@ def test_project_without_choice_goes_to_inbox_and_caption_is_available(ref, capt
         api = Mock()
         Notifier(api, 1).send_tiktok_draft(channel.caption(published), fallback=True)
         note = (
-            "\nCaption is 2201 chars, TikTok allows 2200."
+            "\nПідпис має 2201 знаків, TikTok дозволяє 2200."
             if len(caption) > 2200
             else ""
         )
         api.send_message.assert_called_once_with(
             1,
-            "tiktok: no TikTok choice by release time, sent to your TikTok inbox. "
-            f"Finish in the TikTok app.\nПідпис, щоб скопіювати:\n{caption}{note}{ASK}",
+            "tiktok: до часу випуску вибору для TikTok не було, тож відео у вхідних TikTok. "
+            f"Доклади його в застосунку TikTok.\nПідпис, щоб скопіювати:\n{caption}{note}{ASK}",
             OPEN_TIKTOK,
         )
     assert paths == (
@@ -317,19 +317,20 @@ def test_direct_rate_and_spam_errors_remain_pending(code):
 @pytest.mark.parametrize(
     ("outcome", "caption", "expected"),
     [
-        ("published", None, "tiktok: posted"),
+        ("published", None, "tiktok: опубліковано"),
         (
             "published",
             "Beschreibung",
             (
-                "tiktok: no TikTok choice by release time, sent to your TikTok inbox. "
-                "Finish in the TikTok app.\nПідпис, щоб скопіювати:\nBeschreibung" + ASK
+                "tiktok: до часу випуску вибору для TikTok не було, тож відео у вхідних TikTok. "
+                "Доклади його в застосунку TikTok.\nПідпис, щоб скопіювати:\nBeschreibung"
+                + ASK
             ),
         ),
         (
             "skipped",
             None,
-            "tiktok: skipped, caption exceeds TikTok's 2200-character limit.",
+            "tiktok: пропущено, caption exceeds TikTok's 2200-character limit.",
         ),
     ],
 )

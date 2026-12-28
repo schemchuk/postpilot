@@ -244,7 +244,7 @@ class ApprovalHandler:
                     else "Активної серії немає."
                 )
                 if stopped and (following := store.get_active()) is not None:
-                    reply += f"\nNext series started: {following.repo}."
+                    reply += f"\nПочато наступну серію: {following.repo}."
             elif active := store.get_active():
                 reply = f"Активна серія: {active.repo}, наступна частина {active.part}"
                 if active.total_parts is not None:
@@ -257,7 +257,7 @@ class ApprovalHandler:
                 reply = "Активної серії немає."
                 if posted := sorted(store.posted_repos()):
                     reply += f"\nВже були: {', '.join(posted)}."
-                reply += "\nStart one with /series_start <repo> [parts]."
+                reply += "\nПочни через /series_start <repo> [частин]."
         except GitHubError:
             reply = "Перевірка GitHub не вдалася, серію не почато."
         except Error:

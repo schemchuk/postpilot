@@ -125,5 +125,5 @@ def publish_one(
     if held:
         alert(
             notify,
-            f"Reels held: missing or invalid token for {', '.join(sorted(held))}",
+            f"Reels чекають: токена немає або він недійсний для {', '.join(sorted(held))}",
         )

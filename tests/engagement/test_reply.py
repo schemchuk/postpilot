@@ -154,7 +154,9 @@ def test_sent_reply_falls_back_to_chat_if_preview_edit_fails(reply):
 
     assert store.event.reply_status == "SENT"
     handler.api.answer_callback_query.assert_not_called()
-    handler.api.send_message.assert_called_once_with(42, "Надіслано", reply_to_message_id=32)
+    handler.api.send_message.assert_called_once_with(
+        42, "Надіслано", reply_to_message_id=32
+    )
 
 
 @pytest.mark.parametrize(
@@ -200,7 +202,9 @@ def test_stale_claim_recovers_using_container_status(reply, status):
         assert store.event.reply_remote_id == (
             None if status == "PUBLISHED" else "remote"
         )
-        assert handler.api.edit_message_text.call_args.args[2].endswith(f"Sent: {POST}")
+        assert handler.api.edit_message_text.call_args.args[2].endswith(
+            f"Надіслано: {POST}"
+        )
 
 
 def test_definite_error_can_retry(reply):
@@ -230,7 +234,11 @@ def test_definite_error_can_retry(reply):
             "FAILED",
             "Токену бракує threads_manage_replies, випусти новий (runbook)",
         ),
-        (httpx.Response(503), "SENDING", "Невідомо, чи надіслано: натисни ще раз через 5 хвилин"),
+        (
+            httpx.Response(503),
+            "SENDING",
+            "Невідомо, чи надіслано: натисни ще раз через 5 хвилин",
+        ),
         (
             httpx.ReadTimeout("private"),
             "SENDING",
@@ -361,6 +369,8 @@ def test_unavailable_container_status_keeps_claim_for_recovery(reply):
     assert len(requests) == 1
     assert store.event.reply_status == "SENDING"
     handler.api.send_message.assert_called_once_with(
-        42, "Невідомо, чи надіслано: натисни ще раз через 5 хвилин", reply_to_message_id=32
+        42,
+        "Невідомо, чи надіслано: натисни ще раз через 5 хвилин",
+        reply_to_message_id=32,
     )
     handler.api.answer_callback_query.assert_not_called()
