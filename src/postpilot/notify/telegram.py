@@ -45,12 +45,12 @@ def video_preview_markup(render_id: UUID, linkedin: bool) -> dict[str, Any]:
     return {
         "inline_keyboard": [
             [
-                {"text": "Approve", "callback_data": f"vapprove:{render_id}"},
-                {"text": "Reject", "callback_data": f"vreject:{render_id}"},
+                {"text": "Схвалити", "callback_data": f"vapprove:{render_id}"},
+                {"text": "Відхилити", "callback_data": f"vreject:{render_id}"},
             ],
             [
                 {
-                    "text": f"Also on {', '.join(targets)}: {'yes' if linkedin else 'no'}",
+                    "text": f"Також у {', '.join(targets)}: {'так' if linkedin else 'ні'}",
                     "callback_data": f"vlinkedin:{render_id}",
                 }
             ],
@@ -268,12 +268,12 @@ def _preview_heading(item: Item, *, reels: bool = False) -> str:
     targets = [*_linkedin_targets(LINKEDIN_TEXT_CHANNELS), "Threads"]
     if reels:
         targets.extend(("Instagram", "Facebook", "YouTube", "TikTok"))
-    return f"Item {item.id.hex[:8]} · {item.source}\nChannels: {', '.join(targets)}"
+    return f"Допис {item.id.hex[:8]} · {item.source}\nКанали: {', '.join(targets)}"
 
 
 def _variant_label(lang: Language) -> str:
     if lang == "ua" and is_paused("linkedin-ua"):
-        return "UA (not published: LinkedIn UA paused)"
+        return "UA (не публікується: LinkedIn UA на паузі)"
     return lang.upper()
 
 
@@ -319,10 +319,10 @@ def approval_keyboard(
             [
                 {"text": label, "callback_data": f"{action}:{item_id}"}
                 for label, action in (
-                    ("Approve", "approve"),
-                    ("Edit", "edit"),
-                    ("Regenerate", "regen"),
-                    ("Skip", "skip"),
+                    ("Схвалити", "approve"),
+                    ("Змінити", "edit"),
+                    ("Переписати", "regen"),
+                    ("Пропустити", "skip"),
                 )
                 if (regenerate or action != "regen") and (edit or action != "edit")
             ]
@@ -333,16 +333,16 @@ def approval_keyboard(
 def approval_question(*, regenerate: bool = True, edit: bool = True) -> str:
     """T42: the question the approval_keyboard answers."""
     answers = [
-        "Approve this post",
-        *(["edit it"] if edit else []),
-        *(["regenerate it"] if regenerate else []),
-        "skip it",
+        "Схвалити цей допис",
+        *(["змінити його"] if edit else []),
+        *(["переписати його"] if regenerate else []),
+        "пропустити його",
     ]
     return f"{either(*answers)}?"
 
 
 type KeyboardRows = list[list[dict[str, str]]]
-_TIKTOK_FIRST = "TikTok: choose who can see it before you approve."
+_TIKTOK_FIRST = "TikTok: спершу вибери, хто його бачитиме, потім схвалюй."
 
 
 def question_tail(question: str, rows: KeyboardRows | None = None) -> str:
@@ -356,15 +356,15 @@ def question_tail(question: str, rows: KeyboardRows | None = None) -> str:
 
 
 TIKTOK_PRIVACY = {
-    "pub": ("PUBLIC_TO_EVERYONE", "Public"),
-    "fri": ("MUTUAL_FOLLOW_FRIENDS", "Friends"),
-    "fol": ("FOLLOWER_OF_CREATOR", "Followers"),
-    "me": ("SELF_ONLY", "Only me"),
+    "pub": ("PUBLIC_TO_EVERYONE", "Усі"),
+    "fri": ("MUTUAL_FOLLOW_FRIENDS", "Друзі"),
+    "fol": ("FOLLOWER_OF_CREATOR", "Підписники"),
+    "me": ("SELF_ONLY", "Лише я"),
 }
 TIKTOK_TOGGLES: dict[str, tuple[TikTokToggle, str]] = {
-    "c": ("comment", "Comments"),
-    "d": ("duet", "Duet"),
-    "s": ("stitch", "Stitch"),
+    "c": ("comment", "Коментарі"),
+    "d": ("duet", "Дует"),
+    "s": ("stitch", "Склейка"),
 }
 
 
@@ -375,7 +375,7 @@ def tiktok_button_label(action: str, state: TikTokSelection) -> str | None:
         return f"✓ {label}" if state.privacy_level == privacy else label
     if kind == "ttt" and code in TIKTOK_TOGGLES:
         toggle, label = TIKTOK_TOGGLES[code]
-        return f"{label}: {'on' if getattr(state, f'allow_{toggle}') else 'off'}"
+        return f"{label}: {'так' if getattr(state, f'allow_{toggle}') else 'ні'}"
     return None
 
 
@@ -417,11 +417,11 @@ def tiktok_preview(
     creator = creator_source()
     if creator is None:
         fallback = (
-            "sent to the TikTok inbox" if inbox_fallback else "skipped for this item"
+            "піде у вхідні TikTok" if inbox_fallback else "пропущено для цього допису"
         )
-        return f"\nTikTok: settings unavailable, TikTok will be {fallback}.", []
+        return f"\nTikTok: налаштування недоступні, TikTok {fallback}.", []
     return (
-        f"\nTikTok account: {creator.creator_nickname}",
+        f"\nАкаунт TikTok: {creator.creator_nickname}",
         tiktok_rows(item_id, creator, get_state(item_id)),
     )
 
@@ -494,8 +494,8 @@ class Notifier:
         markup = {
             "inline_keyboard": [
                 [
-                    {"text": "Approve", "callback_data": f"papprove:{item_id}"},
-                    {"text": "Reject", "callback_data": f"preject:{item_id}"},
+                    {"text": "Схвалити", "callback_data": f"papprove:{item_id}"},
+                    {"text": "Відхилити", "callback_data": f"preject:{item_id}"},
                 ]
             ]
         }
@@ -509,7 +509,7 @@ class Notifier:
         tail = (
             tiktok_details
             + "\n\n"
-            + question_tail("Approve this release, or reject it?", extra_rows)
+            + question_tail("Схвалити цей випуск чи відхилити?", extra_rows)
         )
         if len((preview + tail).encode("utf-16-le")) // 2 <= _MESSAGE_LIMIT:
             return self.api.send_message(self.chat_id, preview + tail, markup)
@@ -530,24 +530,24 @@ class Notifier:
         markup = {
             "inline_keyboard": [
                 [
-                    {"text": "Approve", "callback_data": f"eapprove:{edit_uuid}"},
-                    {"text": "Reject", "callback_data": f"ereject:{edit_uuid}"},
+                    {"text": "Схвалити", "callback_data": f"eapprove:{edit_uuid}"},
+                    {"text": "Відхилити", "callback_data": f"ereject:{edit_uuid}"},
                 ]
             ]
         }
-        return self._send_long(text, markup, "Apply this edit, or reject it?")
+        return self._send_long(text, markup, "Застосувати цю правку чи відхилити?")
 
     def send_reply_preview(self, reply_uuid: UUID, text: str) -> int:
         """Approve / Reject for a reply release of a tap project (ADR 030 decision 4)."""
         markup = {
             "inline_keyboard": [
                 [
-                    {"text": "Approve", "callback_data": f"rapprove:{reply_uuid}"},
-                    {"text": "Reject", "callback_data": f"rreject:{reply_uuid}"},
+                    {"text": "Схвалити", "callback_data": f"rapprove:{reply_uuid}"},
+                    {"text": "Відхилити", "callback_data": f"rreject:{reply_uuid}"},
                 ]
             ]
         }
-        return self._send_long(text, markup, "Post this reply, or reject it?")
+        return self._send_long(text, markup, "Опублікувати цю відповідь чи відхилити?")
 
     def send_reply_result(
         self, text: str, reply_uuid: UUID, buttons: str | None
@@ -555,17 +555,17 @@ class Notifier:
         """Posted reply with Delete, or a failure with Retry / Skip (ADR 030 decision 5, ADR 022)."""
         rows = {
             "posted": [
-                ack_button("Keep", reply_uuid),
-                {"text": "Delete", "callback_data": f"rdelete:{reply_uuid}"},
+                ack_button("Залишити", reply_uuid),
+                {"text": "Видалити", "callback_data": f"rdelete:{reply_uuid}"},
             ],
             "failed": [
-                {"text": "Retry", "callback_data": f"rretry:{reply_uuid}"},
-                {"text": "Skip", "callback_data": f"rskip:{reply_uuid}"},
+                {"text": "Повторити", "callback_data": f"rretry:{reply_uuid}"},
+                {"text": "Пропустити", "callback_data": f"rskip:{reply_uuid}"},
             ],
         }
         questions = {
-            "posted": "Keep this reply on YouTube, or delete it?",
-            "failed": "Retry this reply, or skip it?",
+            "posted": "Залишити цю відповідь на YouTube чи видалити?",
+            "failed": "Повторити цю відповідь чи пропустити?",
         }
         if buttons is None:
             return self._send_long(text, None)
@@ -579,15 +579,15 @@ class Notifier:
             {
                 "inline_keyboard": [
                     [
-                        {"text": "Retry", "callback_data": f"eretry:{failed}"},
-                        {"text": "Skip", "callback_data": f"eskip:{failed}"},
+                        {"text": "Повторити", "callback_data": f"eretry:{failed}"},
+                        {"text": "Пропустити", "callback_data": f"eskip:{failed}"},
                     ]
                 ]
             }
             if failed is not None
             else None
         )
-        question = "Retry the failed channels, or skip them?" if failed else None
+        question = "Повторити канали, що не вийшли, чи пропустити?" if failed else None
         return self._send_long(text, markup, question)
 
     def _send_long(
@@ -616,17 +616,17 @@ class Notifier:
         ]
         if not lines:
             return
-        heading = f"Publishing failed · {str(item.id)[:8]} · {item.source}"
+        heading = f"Публікація не вдалася · {str(item.id)[:8]} · {item.source}"
         markup = {
             "inline_keyboard": [
                 [
-                    {"text": "Retry", "callback_data": f"retry:{item.id}"},
-                    {"text": "Skip", "callback_data": f"skipfail:{item.id}"},
+                    {"text": "Повторити", "callback_data": f"retry:{item.id}"},
+                    {"text": "Пропустити", "callback_data": f"skipfail:{item.id}"},
                 ]
             ]
         }
         text = ask(
-            "\n".join([heading, *lines]), "Retry the failed channels, or skip them?"
+            "\n".join([heading, *lines]), "Повторити канали, що не вийшли, чи пропустити?"
         )
         try:
             self.api.send_message(self.chat_id, text, markup)
@@ -638,15 +638,15 @@ class Notifier:
     def send_video_preview(self, render: VideoRender, video: bytes) -> None:
         if len(video) > _VIDEO_LIMIT:
             self.send_alert(
-                f"Video render {render.id} exceeds Telegram's 50 MB upload limit."
+                f"Відео {render.id} більше за 50 МБ, Telegram його не прийме."
             )
             return
         self.api.send_video(
             self.chat_id,
             video,
             ask(
-                "AI-generated avatar video (label burned in).",
-                "Approve it for Instagram and Facebook, or reject it?",
+                "Відео з аватаром, створене ШІ (позначка вшита у відео).",
+                "Схвалити його для Instagram і Facebook чи відхилити?",
             ),
             video_preview_markup(render.id, render.linkedin),
         )
@@ -680,25 +680,25 @@ class Notifier:
         channel: str = "tiktok",
         handle: str | None = None,
     ) -> None:
-        open_rows = [[*tiktok_open(handle)[0], ack_button("Done")]]
-        question = "Posted it from your TikTok inbox?"
+        open_rows = [[*tiktok_open(handle)[0], ack_button("Готово")]]
+        question = "Виклав його зі вхідних TikTok?"
         heading = (
-            f"{channel}: no TikTok choice by release time, sent to your TikTok inbox. "
-            "Finish in the TikTok app."
+            f"{channel}: до часу випуску вибору для TikTok не було, тож відео у вхідних TikTok. "
+            "Доклади його в застосунку TikTok."
             if fallback
-            else f"{channel}: in your TikTok inbox, finish in the TikTok app."
+            else f"{channel}: відео у вхідних TikTok, доклади його в застосунку TikTok."
         )
         if not caption:
             self.send_alert(
-                f"{heading}\nNo caption.", extra_rows=open_rows, question=question
+                f"{heading}\nБез підпису.", extra_rows=open_rows, question=question
             )
             return
         note = (
-            f"Caption is {len(caption)} chars, TikTok allows 2200."
+            f"Підпис має {len(caption)} знаків, TikTok дозволяє 2200."
             if len(caption) > 2200
             else ""
         )
-        heading += "\nCaption to copy:"
+        heading += "\nПідпис, щоб скопіювати:"
         message = f"{heading}\n{caption}"
         if note:
             message += f"\n{note}"
@@ -728,12 +728,12 @@ class Notifier:
             "threads": "Threads",
             "tiktok": "TikTok",
         }.get(provider, provider)
-        text = f"Renew {label} token"
+        text = f"Оновити токен {label}"
         self.api.send_message(
             self.chat_id,
             ask(
-                f"{text}. This link expires in 30 minutes.",
-                f"Renew the {label} token now?",
+                f"{text}. Посилання діє 30 хвилин.",
+                f"Оновити токен {label} зараз?",
             ),
-            {"inline_keyboard": [[{"text": text, "url": url}, ack_button("Not now")]]},
+            {"inline_keyboard": [[{"text": text, "url": url}, ack_button("Не зараз")]]},
         )

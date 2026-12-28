@@ -40,30 +40,30 @@ class TelegramInbox:
             return
         if len(text) > LINKEDIN_TEXT_LIMIT:
             self.api.send_message(
-                chat_id, f"Original exceeds the {LINKEDIN_TEXT_LIMIT}-character limit."
+                chat_id, f"Оригінал довший за {LINKEDIN_TEXT_LIMIT} знаків."
             )
             return
         if not is_post_text(text):
             self.api.send_message(
                 chat_id,
-                f"Not a post: a post has at least {MIN_POST_WORDS} words. "
-                "Nothing was created.",
+                f"Це не допис: у дописі щонайменше {MIN_POST_WORDS} слів. "
+                "Нічого не створено.",
             )
             return
         if self.model is None:
-            self.api.send_message(chat_id, "Translation is not configured.")
+            self.api.send_message(chat_id, "Переклад не налаштовано.")
             return
         try:
             translation = translate_to_german(self.model, text)
         except AIError:
             self.api.send_message(
-                chat_id, "Translation failed. Please resend the text."
+                chat_id, "Переклад не вдався. Надішли текст ще раз."
             )
             return
         if len(translation) > LINKEDIN_TEXT_LIMIT:
             self.api.send_message(
                 chat_id,
-                f"Translation exceeds the {LINKEDIN_TEXT_LIMIT}-character limit.",
+                f"Переклад довший за {LINKEDIN_TEXT_LIMIT} знаків.",
             )
             return
 

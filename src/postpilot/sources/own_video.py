@@ -45,28 +45,28 @@ _INTAKE_TTL = 60 * 60
 # T42: each step waits for him, so its last line is the question its buttons answer.
 _INTAKE_PROMPTS = {
     "kind": (
-        "What kind of video is it, original or AI-generated?",
-        (("Original", "original"), ("AI-generated", "ai")),
+        "Яке це відео: власне чи створене ШІ?",
+        (("Власне", "original"), ("Створене ШІ", "ai")),
     ),
     "video": (
-        "MP4 up to 20 MB; Reels need 3-90 s.\nSend the video here now, or cancel?",
+        "MP4 до 20 МБ; для Reels потрібно 3-90 с.\nНадішлеш відео сюди чи скасуєш?",
         (),
     ),
     "description": (
-        "Video received.\nUpload a description for it, or go without one?",
-        (("Upload description", "upload"), ("No description", "none")),
+        "Відео отримав.\nДодаси до нього опис чи без опису?",
+        (("Додати опис", "upload"), ("Без опису", "none")),
     ),
     "text": (
-        "Send the text as messages or a .txt file.\nIs all of the text sent?",
-        (("Done", "done"),),
+        "Надішли текст повідомленнями або файлом .txt.\nУвесь текст надіслано?",
+        (("Готово", "done"),),
     ),
 }
 _INTAKE_HINTS = {
-    "description": "Upload a description, go without one, or cancel (buttons above)?"
+    "description": "Додаси опис, підеш без нього чи скасуєш (кнопки вище)?"
 }
 INTERVIEW_PROMPT = ask(
-    "Video received. Reply with the interview text (message or .txt).",
-    "Generate the post now, or skip this video?",
+    "Відео отримав. Дай відповіддю текст інтерв'ю (повідомлення або .txt).",
+    "Написати допис зараз чи пропустити це відео?",
 )
 _AWAITING = ItemState.AWAITING_APPROVAL
 _SCHEMA: dict[str, object] = {
@@ -86,8 +86,8 @@ def _is_text_file(doc: dict[str, Any]) -> bool:
 
 def no_description_preview(label: str, tiktok_details: str, rows: KeyboardRows) -> str:
     return (
-        "Own video · no description · Instagram, Facebook, YouTube, TikTok · "
-        f"AI label: {label}{tiktok_details}\n\n"
+        "Власне відео · без опису · Instagram, Facebook, YouTube, TikTok · "
+        f"позначка ШІ: {label}{tiktok_details}\n\n"
         + question_tail(approval_question(edit=False, regenerate=False), rows)
     )
 
@@ -147,7 +147,7 @@ class OwnVideoInbox:
             elif command:
                 if self.store.claim_update(update_id):
                     self.api.send_message(
-                        chat, "Send a video with caption: /work [ai] [interview text]"
+                        chat, "Надішли відео з підписом: /work [ai] [текст інтерв'ю]"
                     )
             elif (
                 (plain or doc)
@@ -199,12 +199,12 @@ class OwnVideoInbox:
     ) -> UUID | None:
         if (media.get("file_size") or 0) > _FILE_LIMIT:
             self.api.send_message(
-                chat, "Video over 20 MB: send it as video, not as file, or shorten it."
+                chat, "Відео понад 20 МБ: надішли його як відео, а не файлом, або скороти."
             )
             return None
         id = self.store.add(chat, media, ai, text)
         if id is None:
-            self.api.send_message(chat, "This video was already added.")
+            self.api.send_message(chat, "Це відео вже додано.")
             return None
         return id
 
@@ -221,7 +221,7 @@ class OwnVideoInbox:
                 "inline_keyboard": [
                     [
                         {"text": label, "callback_data": f"own:{action}:{id}"}
-                        for label, action in (("Generate", "gen"), ("Skip", "skip"))
+                        for label, action in (("Написати", "gen"), ("Пропустити", "skip"))
                     ]
                 ]
             },
@@ -238,17 +238,17 @@ class OwnVideoInbox:
                 )
             except (TelegramError, UnicodeError):
                 self.api.send_message(
-                    chat, "Could not read the file. Send a UTF-8 .txt file."
+                    chat, "Не вдалося прочитати файл. Надішли файл .txt у UTF-8."
                 )
                 return False
         if not text.strip():
             return False
         joined = "\n\n".join(part for part in (video.interview, text.strip()) if part)
         if len(joined) > _INTERVIEW_LIMIT:
-            self.api.send_message(chat, "Interview exceeds 20,000 characters.")
+            self.api.send_message(chat, "Інтерв'ю довше за 20 000 знаків.")
             return False
         self.store.set_interview(video.id, joined)
-        self.api.send_message(chat, f"Text added ({len(joined)} chars).")
+        self.api.send_message(chat, f"Текст додано ({len(joined)} знаків).")
         return True
 
     def _expired(self, intake: OwnVideoIntake) -> bool:
@@ -260,7 +260,7 @@ class OwnVideoInbox:
 
     def _show_step(self, chat: int, intake: OwnVideoIntake) -> None:
         prompt, buttons = _INTAKE_PROMPTS[intake.step]
-        buttons = (*buttons, ("Cancel", f"cancel-{intake.step}"))
+        buttons = (*buttons, ("Скасувати", f"cancel-{intake.step}"))
         self._save_step(chat, intake)
         self.api.send_message(
             chat,
@@ -303,18 +303,18 @@ class OwnVideoInbox:
                 or intake.token != token.hex
                 or intake.step == "closed"
             ):
-                result = "Already handled"
+                result = "Вже оброблено"
             elif self._expired(intake):
-                result = "Expired, send /work again."
+                result = "Час минув, надішли /work ще раз."
             elif action == f"cancel-{intake.step}":
                 self._close_intake(chat, intake)
                 if type(message_id) is int:
                     try:
-                        self.api.edit_message_text(chat, message_id, "Cancelled")
+                        self.api.edit_message_text(chat, message_id, "Скасовано")
                         return
                     except TelegramError:
                         _LOG.warning("Telegram callback edit failed")
-                result = "Cancelled"
+                result = "Скасовано"
             elif intake.step == "kind" and action in {"original", "ai"}:
                 intake.ai_generated = action == "ai"
                 intake.step = "video"
@@ -329,9 +329,9 @@ class OwnVideoInbox:
                 if not video.reels_eligible:
                     assert video.duration is not None
                     result = (
-                        f"Video is {round(video.duration)} s: Reels need "
-                        f"{REELS_MIN_DURATION}-{REELS_MAX_DURATION} s. "
-                        "Upload a description to post on LinkedIn."
+                        f"Відео триває {round(video.duration)} с: для Reels потрібно "
+                        f"{REELS_MIN_DURATION}-{REELS_MAX_DURATION} с. "
+                        "Додай опис, щоб опублікувати в LinkedIn."
                     )
                 else:
                     item_id = self._create_item(video, ua="", de="")
@@ -342,7 +342,7 @@ class OwnVideoInbox:
             elif intake.step == "text" and action == "done":
                 video = self._intake_video(chat, intake)
                 if video.interview:
-                    generated = self._generate(video, message_id, retry_button="Done")
+                    generated = self._generate(video, message_id, retry_button="Готово")
                     if generated is None:
                         return
                     intake.step = "closed"
@@ -350,9 +350,9 @@ class OwnVideoInbox:
                     preview = (video, *generated)
                     result = None
                 else:
-                    result = "Add the text first."
+                    result = "Спершу додай текст."
             else:
-                result = "Already handled"
+                result = "Вже оброблено"
         if result is not None:
             send_callback_result(self.api, chat, message_id, result)
         elif preview is not None:
@@ -375,17 +375,17 @@ class OwnVideoInbox:
                 or (action == "own:skip" and video.status != "collecting")
                 or not self.store.claim_update(update_id)
             ):
-                send_callback_result(self.api, chat, message_id, "Already handled")
+                send_callback_result(self.api, chat, message_id, "Вже оброблено")
                 return
             if action == "own:skip":
                 self.store.finish(video.id)
                 if type(message_id) is int:
                     try:
-                        self.api.edit_message_text(chat, message_id, "Skipped")
+                        self.api.edit_message_text(chat, message_id, "Пропущено")
                     except TelegramError:
                         _LOG.warning("Telegram callback reply failed")
                 else:
-                    send_callback_result(self.api, chat, message_id, "Skipped")
+                    send_callback_result(self.api, chat, message_id, "Пропущено")
                 return
             generated = (
                 self._generate(video, message_id)
@@ -404,19 +404,19 @@ class OwnVideoInbox:
                     self.api.edit_message_text(
                         chat,
                         message_id,
-                        "Regenerated" if generated else "Previous draft kept",
+                        "Переписано" if generated else "Залишено попередню чернетку",
                     )
             except TelegramError:
                 _LOG.warning("Telegram callback reply failed")
             self._preview(video, preview, warnings)
 
     def _generate(
-        self, video: OwnVideo, message_id: object, *, retry_button: str = "Generate"
+        self, video: OwnVideo, message_id: object, *, retry_button: str = "Написати"
     ) -> tuple[Item, tuple[str, ...]] | None:
         chat = video.chat_id
         if not video.interview:
             send_callback_result(
-                self.api, chat, message_id, "Add the interview text first."
+                self.api, chat, message_id, "Спершу додай текст інтерв'ю."
             )
             return None
         step = "AI"
@@ -448,7 +448,7 @@ class OwnVideoInbox:
                 )
                 de, ua = de_result.text, ua_result.text
                 warnings = tuple(
-                    f"Humanizer {lang}: not passed (score {result.soft_score}), check the text"
+                    f"Humanizer {lang}: не пройдено (оцінка {result.soft_score}), перевір текст"
                     for lang, result in (("DE", de_result), ("UA", ua_result))
                     if result.soft_score is not None
                 )
@@ -467,14 +467,14 @@ class OwnVideoInbox:
                     item_id = self._create_item(video, ua=ua, de=de)
                 return self.repo.transition(item_id, _AWAITING), warnings
         except IllegalTransition:
-            send_callback_result(self.api, chat, message_id, "Already handled")
+            send_callback_result(self.api, chat, message_id, "Вже оброблено")
             return None
         except Exception:  # noqa: BLE001 - roll back the attempt and report only the step
             send_callback_result(
                 self.api,
                 chat,
                 message_id,
-                f"Generation failed ({step}), press {retry_button} again.",
+                f"Допис не написано ({step}), натисни «{retry_button}» ще раз.",
             )
             return None
 
@@ -501,10 +501,10 @@ class OwnVideoInbox:
     def _preview(
         self, video: OwnVideo, item: Item, warnings: tuple[str, ...] = ()
     ) -> None:
-        label = "yes" if video.ai_generated else "no"
-        details = f"Own video · AI label: {label}"
+        label = "так" if video.ai_generated else "ні"
+        details = f"Власне відео · позначка ШІ: {label}"
         if not video.reels_eligible:
-            details += f"\nReels skipped: video is {video.duration} s (3-90 s allowed)"
+            details += f"\nReels пропущено: відео триває {video.duration} с (можна 3-90 с)"
         try:
             self.api.send_video(video.chat_id, video.file_id)
         except TelegramError:

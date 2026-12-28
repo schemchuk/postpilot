@@ -33,38 +33,38 @@ def comment_message(
     event: EngagementEvent,
 ) -> tuple[str, dict[str, list[list[dict[str, str]]]]]:
     """A comment with its reply draft; until the reply is sent it asks what to do (T42)."""
-    actor = escape((event.actor or "Unknown actor")[:180])
+    actor = escape((event.actor or "Невідомий автор")[:180])
     channel = escape(event.channel)
     comment = escape((event.text or "")[:1600])
-    draft = escape((event.reply_draft or "Draft unavailable")[:1600])
+    draft = escape((event.reply_draft or "Чернетки немає")[:1600])
     text = f"{actor} · {channel}\n\n<i>{comment}</i>\n\n<code>{draft}</code>"
     if event.reply_status == "SENT":
         return text, {"inline_keyboard": []}
     buttons = []
     if _safe_post_url(event.post_url):
-        buttons.append({"text": "Open post", "url": event.post_url or ""})
+        buttons.append({"text": "Відкрити допис", "url": event.post_url or ""})
     sendable = (
         event.channel == "threads"
         and event.kind == "comment"
         and bool((event.reply_draft or "").strip())
     )
     buttons.append(
-        {"text": "Another variant", "callback_data": f"eng:redraft:{event.id}"}
+        {"text": "Інший варіант", "callback_data": f"eng:redraft:{event.id}"}
     )
     if sendable:
-        buttons.append({"text": "Send", "callback_data": f"eng:send:{event.id}"})
+        buttons.append({"text": "Надіслати", "callback_data": f"eng:send:{event.id}"})
     if event.channel == "threads":
-        buttons.append(ack_button("Skip", event.id))
+        buttons.append(ack_button("Пропустити", event.id))
         question = (
-            "Send this reply, get another variant or skip it?"
+            "Надіслати цю відповідь, узяти інший варіант чи пропустити?"
             if sendable
-            else "Get a reply variant or skip it?"
+            else "Узяти варіант відповіді чи пропустити?"
         )
     else:
-        buttons.append(ack_button("Done", event.id))
+        buttons.append(ack_button("Готово", event.id))
         network = "LinkedIn" if event.channel == "linkedin" else channel
-        question = f"Posted this draft on {network} yourself, or want another variant?"
-    context = f"{text}\n\nYour own text as a reply to this message replaces the draft."
+        question = f"Сам виклав цю чернетку в {network} чи хочеш інший варіант?"
+    context = f"{text}\n\nТвій власний текст відповіддю на це повідомлення замінить чернетку."
     return ask(context, question), {"inline_keyboard": [buttons]}
 
 
@@ -247,7 +247,7 @@ def collect_github(
 
 
 def _github_message(event: EngagementEvent) -> str:
-    login = event.actor or "Unknown actor"
+    login = event.actor or "Невідомий автор"
     actor = escape(login)
     if re.fullmatch(r"[A-Za-z0-9-]{1,39}", login):
         actor = f'<a href="https://github.com/{login}">{actor}</a>'
@@ -256,8 +256,8 @@ def _github_message(event: EngagementEvent) -> str:
     except ValueError:
         repo = ""
     action = "⭐" if event.kind == "star" else "🍴"
-    verb = "starred" if event.kind == "star" else "forked"
-    return f"{action} {actor} {verb} <b>{escape(unquote(repo) or 'Unknown repository')}</b>"
+    verb = "поставив зірку" if event.kind == "star" else "зробив форк"
+    return f"{action} {actor} {verb} <b>{escape(unquote(repo) or 'невідомий репозиторій')}</b>"
 
 
 def notify_pending(

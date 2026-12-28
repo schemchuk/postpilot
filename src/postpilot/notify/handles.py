@@ -24,4 +24,4 @@ def tiktok_open(handle: str | None = None) -> list[list[dict[str, str]]]:
         if handle
         else "https://www.tiktok.com/"
     )
-    return [[{"text": "Open TikTok", "url": url}]]
+    return [[{"text": "Відкрити TikTok", "url": url}]]

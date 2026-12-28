@@ -51,7 +51,7 @@ class RenewalHandler:
         arguments = _ARGUMENTS.fullmatch(text)
         if arguments is None:
             self._api.send_message(
-                chat_id, "Use /renew <code> <state> from the callback page."
+                chat_id, "Надішли /renew <code> <state> зі сторінки повернення."
             )
             return True
 
@@ -63,7 +63,7 @@ class RenewalHandler:
             expiry = self._managers[provider].complete_renewal(code)
         except Exception:  # noqa: BLE001 - never expose renewal failure details
             self._api.send_message(
-                chat_id, "Token renewal failed. Use a fresh renewal link."
+                chat_id, "Токен не оновився. Візьми нове посилання для оновлення."
             )
             return True
 
@@ -74,9 +74,9 @@ class RenewalHandler:
             "threads": "Threads",
             "tiktok": "TikTok",
         }.get(provider, provider)
-        until = f" until {expiry.date().isoformat()}" if expiry is not None else ""
+        until = f" до {expiry.date().isoformat()}" if expiry is not None else ""
         try:
-            self._api.send_message(chat_id, f"{label} token renewed{until}")
+            self._api.send_message(chat_id, f"Токен {label} оновлено{until}")
         finally:
             if self._on_renewed is not None:
                 self._on_renewed(provider)

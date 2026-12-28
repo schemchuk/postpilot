@@ -34,7 +34,7 @@ def either(*answers: str) -> str:
     """'a, b or c' for a question that names its answers."""
     if len(answers) < 2:
         return "".join(answers)
-    return f"{', '.join(answers[:-1])} or {answers[-1]}"
+    return f"{', '.join(answers[:-1])} чи {answers[-1]}"
 
 
 def ack_button(label: str, token: UUID | None = None) -> Button:

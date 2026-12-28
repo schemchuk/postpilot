@@ -123,7 +123,7 @@ def create_app(
                 f"https://api.telegram.org/bot{config['TELEGRAM_BOT_TOKEN']}/answerCallbackQuery",
                 json={
                     "callback_query_id": callback_id,
-                    "text": "Received, working on it",
+                    "text": "Отримав, працюю",
                 },
             )
 
