@@ -31,7 +31,7 @@ VERDICT = json.dumps(
     {"ai_score": 0, "passed": True, "issues": [], "unsupported_facts": []}
 )
 
-ASK = "\n\nApprove this post, edit it, regenerate it or skip it?"
+ASK = "\n\nСхвалити цей допис, змінити його, переписати його чи пропустити його?"
 
 
 class ScriptedModel:
@@ -504,7 +504,7 @@ def test_preview_reserves_space_for_series_source(job):
     assert preview.endswith(source + ASK)
     assert (
         "\n\nDE\n" in preview
-        and "\n\nUA (not published: LinkedIn UA paused)\n" in preview
+        and "\n\nUA (не публікується: LinkedIn UA на паузі)\n" in preview
     )
 
 
@@ -708,7 +708,7 @@ def test_regenerate_replaces_both_variants_and_redoes_tracking(regeneration, sta
 
     def after_feedback(*args):
         assert job.telegram_calls[0][0] == "editMessageText"
-        assert job.telegram_calls[0][1]["text"] == "Regenerating"
+        assert job.telegram_calls[0][1]["text"] == "Переписую"
         assert job.item.state == ItemState.DRAFT
         return complete(*args)
 
@@ -757,7 +757,7 @@ def test_regeneration_failure_keeps_previous_preview(
     assert alert == f"Regeneration failed, previous draft kept ({step})"
     assert "Old German" in preview and "Old Ukrainian" in preview
     assert preview.endswith(job.source + ASK)
-    assert series_reply.startswith("No active series.")
+    assert series_reply.startswith("Активної серії немає.")
     assert "sensitive draft text" not in caplog.text
     job.series.complete.assert_not_called()
     job.weekly.record_outcome.assert_not_called()
@@ -814,7 +814,7 @@ def test_poll_restores_interrupted_draft_before_processing_replayed_callback(
     job.weekly.list_interrupted.return_value = [job.row]
     poll(job)
     alert, preview, refusal = job.messages
-    assert refusal == "Already handled"
+    assert refusal == "Вже оброблено"
     assert alert == "Regeneration interrupted, previous draft kept"
     assert "Old German" in preview and preview.endswith(job.source + ASK)
     method, body = job.telegram_calls[-1]

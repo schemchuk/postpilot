@@ -626,7 +626,8 @@ class Notifier:
             ]
         }
         text = ask(
-            "\n".join([heading, *lines]), "Повторити канали, що не вийшли, чи пропустити?"
+            "\n".join([heading, *lines]),
+            "Повторити канали, що не вийшли, чи пропустити?",
         )
         try:
             self.api.send_message(self.chat_id, text, markup)

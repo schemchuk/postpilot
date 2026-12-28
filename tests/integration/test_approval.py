@@ -151,9 +151,9 @@ def test_resolve_failed_item(repo, action, source):
     api.answer_callback_query.assert_not_called()
     assert api.send_message.call_args_list == [
         call(
-            CHAT, "Retrying" if action == "retry" else "Skipped", reply_to_message_id=11
+            CHAT, "Повторюю" if action == "retry" else "Пропущено", reply_to_message_id=11
         ),
-        call(CHAT, "Already handled", reply_to_message_id=11),
+        call(CHAT, "Вже оброблено", reply_to_message_id=11),
     ]
     api.edit_message_reply_markup.assert_called_once_with(
         CHAT, 11, {"inline_keyboard": []}
@@ -200,7 +200,7 @@ def test_old_failure_button_cannot_act_on_a_later_failure(repo):
     handler.handle_update(callback("skipfail", item_id))
     assert repo.get_item(item_id).state == ItemState.FAILED
     api.answer_callback_query.assert_not_called()
-    api.send_message.assert_called_with(CHAT, "Already handled", reply_to_message_id=11)
+    api.send_message.assert_called_with(CHAT, "Вже оброблено", reply_to_message_id=11)
     retry.assert_called_once_with(item_id)
 
     new_message = callback("skipfail", item_id)

@@ -113,10 +113,10 @@ def test_send_persists_container_before_publish_and_edits_telegram(reply):
     handler, store, _, requests, responses, press = reply
     _, keyboard = comment_message(store.event)
     assert [b["text"] for b in keyboard["inline_keyboard"][0]] == [
-        "Open post",
-        "Another variant",
-        "Send",
-        "Skip",
+        "Відкрити допис",
+        "Інший варіант",
+        "Надіслати",
+        "Пропустити",
     ]
     responses += [ok(id="container"), ok(id="remote"), ok(permalink=LINK)]
     press()
@@ -137,7 +137,7 @@ def test_send_persists_container_before_publish_and_edits_telegram(reply):
         42,
         32,
         f"Reader · threads\n\n<i>&lt;comment&gt;</i>\n\n"
-        f"<code>&lt;draft&gt;</code>\n\nSent: {LINK}",
+        f"<code>&lt;draft&gt;</code>\n\nНадіслано: {LINK}",
         parse_mode="HTML",
         reply_markup={"inline_keyboard": []},
     )
@@ -154,11 +154,11 @@ def test_sent_reply_falls_back_to_chat_if_preview_edit_fails(reply):
 
     assert store.event.reply_status == "SENT"
     handler.api.answer_callback_query.assert_not_called()
-    handler.api.send_message.assert_called_once_with(42, "Sent", reply_to_message_id=32)
+    handler.api.send_message.assert_called_once_with(42, "Надіслано", reply_to_message_id=32)
 
 
 @pytest.mark.parametrize(
-    "status,answer", [("SENDING", "Sending in progress"), ("SENT", "Already sent")]
+    "status,answer", [("SENDING", "Надсилаю"), ("SENT", "Вже надіслано")]
 )
 def test_duplicate_press_does_not_read_token_or_contact_threads(reply, status, answer):
     handler, store, factory, requests, _, press = reply
@@ -212,7 +212,7 @@ def test_definite_error_can_retry(reply):
     press()
     assert store.event.reply_status == "FAILED"
     handler.api.send_message.assert_called_once_with(
-        42, "Send failed", reply_to_message_id=32
+        42, "Не надіслано", reply_to_message_id=32
     )
     handler.api.answer_callback_query.assert_not_called()
     handler.api.edit_message_text.assert_not_called()
@@ -228,18 +228,18 @@ def test_definite_error_can_retry(reply):
         (
             httpx.Response(403, json={"error": {"code": 10}}),
             "FAILED",
-            "Token lacks threads_manage_replies, re-issue it (runbook)",
+            "Токену бракує threads_manage_replies, випусти новий (runbook)",
         ),
-        (httpx.Response(503), "SENDING", "Send uncertain, press again in 5 minutes"),
+        (httpx.Response(503), "SENDING", "Невідомо, чи надіслано: натисни ще раз через 5 хвилин"),
         (
             httpx.ReadTimeout("private"),
             "SENDING",
-            "Send uncertain, press again in 5 minutes",
+            "Невідомо, чи надіслано: натисни ще раз через 5 хвилин",
         ),
         (
             httpx.Response(200, text="invalid JSON"),
             "SENDING",
-            "Send uncertain, press again in 5 minutes",
+            "Невідомо, чи надіслано: натисни ще раз через 5 хвилин",
         ),
     ],
 )
@@ -260,7 +260,7 @@ def test_missing_token_marks_failed_without_http(reply):
     assert not requests
     assert store.event.reply_status == "FAILED"
     handler.api.send_message.assert_called_once_with(
-        42, "Threads token unavailable", reply_to_message_id=32
+        42, "Токен Threads недоступний", reply_to_message_id=32
     )
     handler.api.answer_callback_query.assert_not_called()
 
@@ -286,10 +286,10 @@ def test_invalid_reply_length_is_rejected_before_http(reply, text):
     "message_id,status,text,answer",
     [
         (32, None, "  Мій <текст>\n  другий рядок  ", None),
-        (32, "SENT", "New draft", "Reply already sent"),
-        (32, "SENDING", "New draft", "Reply already sent"),
-        (32, None, "x" * 501, "Reply exceeds 500 characters"),
-        (32, None, "   ", "Reply is empty"),
+        (32, "SENT", "New draft", "Відповідь уже надіслано"),
+        (32, "SENDING", "New draft", "Відповідь уже надіслано"),
+        (32, None, "x" * 501, "Відповідь довша за 500 знаків"),
+        (32, None, "   ", "Відповідь порожня"),
         (99, None, "New post", None),
     ],
 )
@@ -343,7 +343,7 @@ def test_redraft_refused_after_claim(reply, status):
     handler.drafter.redraft.assert_not_called()
     store.set_reply_draft.assert_not_called()
     handler.api.send_message.assert_called_once_with(
-        42, "Reply already sent", reply_to_message_id=32
+        42, "Відповідь уже надіслано", reply_to_message_id=32
     )
     handler.api.answer_callback_query.assert_not_called()
 
@@ -361,6 +361,6 @@ def test_unavailable_container_status_keeps_claim_for_recovery(reply):
     assert len(requests) == 1
     assert store.event.reply_status == "SENDING"
     handler.api.send_message.assert_called_once_with(
-        42, "Send uncertain, press again in 5 minutes", reply_to_message_id=32
+        42, "Невідомо, чи надіслано: натисни ще раз через 5 хвилин", reply_to_message_id=32
     )
     handler.api.answer_callback_query.assert_not_called()

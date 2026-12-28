@@ -63,11 +63,11 @@ _COMMANDS = (
 )
 # T45: the bot's command menu (the "/" button in Telegram).
 BOT_COMMANDS = [
-    ("pending", "Releases waiting for your approval"),
-    ("stats", "Engagement and publications, 30 days"),
-    ("advise", "LinkedIn profile advice"),
-    ("profile", "Show the saved profile"),
-    ("series", "The active post series"),
+    ("pending", "Випуски, що чекають на твоє схвалення"),
+    ("stats", "Відгуки й публікації за 30 днів"),
+    ("advise", "Поради щодо профілю LinkedIn"),
+    ("profile", "Показати збережений профіль"),
+    ("series", "Активна серія дописів"),
 ]
 
 

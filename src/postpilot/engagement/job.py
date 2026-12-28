@@ -64,7 +64,9 @@ def comment_message(
         buttons.append(ack_button("Готово", event.id))
         network = "LinkedIn" if event.channel == "linkedin" else channel
         question = f"Сам виклав цю чернетку в {network} чи хочеш інший варіант?"
-    context = f"{text}\n\nТвій власний текст відповіддю на це повідомлення замінить чернетку."
+    context = (
+        f"{text}\n\nТвій власний текст відповіддю на це повідомлення замінить чернетку."
+    )
     return ask(context, question), {"inline_keyboard": [buttons]}
 
 

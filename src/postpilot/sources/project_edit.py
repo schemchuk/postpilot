@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from postpilot.channels.youtube import _MAX_THUMBNAIL_BYTES, youtube_description
 from postpilot.notify.handles import account_label
 from postpilot.notify.telegram import Notifier
+from postpilot.notify.words import WEEKDAYS, status_label
 from postpilot.projects import Project, Projects
 from postpilot.sources.release_assets import (
     ProjectRelease,
@@ -22,7 +23,6 @@ from postpilot.store.project_items import Asset
 EDIT_KEYS = {"v", "kind", "id", "release_at", "ai", "target"}
 EDIT_ASSETS = ("title.txt", "description.txt", "cover.png")
 _TARGET = re.compile(r"reel/([a-z0-9]+(?:-[a-z0-9]+)*)")
-_WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 _PNG = b"\x89PNG\r\n\x1a\n"
 _DESCRIPTION_BYTES = 5000
 
@@ -136,18 +136,22 @@ def edit_notice(
     projects: Projects,
 ) -> str:
     local = edit.release_at.astimezone(ZoneInfo("Europe/Berlin"))
-    when = f"{_WEEKDAYS[local.weekday()]} {local:%d.%m %H:%M} Berlin"
+    when = f"{WEEKDAYS[local.weekday()]} {local:%d.%m %H:%M} за Берліном"
     lines = [
-        f"Project {project.key} {edit.tag} · edits reel/{edit.target} · {when} · {status}",
+        f"Проєкт {project.key} {edit.tag} · правка reel/{edit.target} · {when} · {status_label(status)}",
         *_links(edit, store, projects),
-        f"New title: {edit.title}" if edit.title is not None else "Title: unchanged",
-        "New cover: yes" if "cover.png" in edit.assets else "Cover: unchanged",
+        f"Новий заголовок: {edit.title}"
+        if edit.title is not None
+        else "Заголовок: без змін",
+        "Нова обкладинка: так"
+        if "cover.png" in edit.assets
+        else "Обкладинка: без змін",
     ]
     if edit.description is not None:
-        lines.append(f"New description (AI label {'kept' if edit.ai else 'none'}):")
+        lines.append(f"Новий опис (позначка ШІ {'лишається' if edit.ai else 'немає'}):")
         lines.append(edit.description)
     else:
-        lines.append("Description: unchanged")
+        lines.append("Опис: без змін")
     lines.append(f"https://github.com/{project.repo}/releases/tag/{quote(edit.tag)}")
     return "\n".join(lines)
 

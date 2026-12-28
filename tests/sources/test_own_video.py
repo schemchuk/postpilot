@@ -121,7 +121,7 @@ def test_stale_own_video_callback_replies_to_button(send_fails, caplog):
 
     api.answer_callback_query.assert_not_called()
     api.send_message.assert_called_once_with(
-        12, "Already handled", reply_to_message_id=42
+        12, "Вже оброблено", reply_to_message_id=42
     )
     assert caplog.messages == (["Telegram callback reply failed"] if send_fails else [])
 
@@ -140,7 +140,7 @@ def test_regen_attempts_preview_after_edit_failure(preview_fails, caplog):
     failure = TelegramError("Preview delivery failed")
 
     def deliver_preview(*args):
-        api.edit_message_text.assert_called_once_with(12, 42, "Regenerated")
+        api.edit_message_text.assert_called_once_with(12, 42, "Переписано")
         if preview_fails:
             raise failure
 
@@ -182,7 +182,7 @@ def test_guided_intake_takes_plain_reply_before_engagement_and_s2(monkeypatch):
     }
     handler.handle_update(update)
     api.send_message.assert_called_once_with(
-        12, "What kind of video is it, original or AI-generated?"
+        12, "Яке це відео: власне чи створене ШІ?"
     )
     own.store.claim_update.assert_called_once_with(1)
     engagement_edit.assert_not_called()
@@ -261,16 +261,16 @@ def test_own_video_tiktok_preview(monkeypatch, description, mode):
     assert "AI label: yes" in text
     rows = markup["inline_keyboard"]
     if mode == "direct":
-        assert "TikTok account: Creator" in text
+        assert "Акаунт TikTok: Creator" in text
         assert [button["text"] for row in rows[1:] for button in row] == [
-            "Only me",
-            "Comments: off",
-            "Stitch: off",
+            "Лише я",
+            "Коментарі: ні",
+            "Склейка: ні",
         ]
     else:
         assert len(rows) == 1
         assert (
-            "TikTok: settings unavailable, TikTok will be skipped for this item."
+            "TikTok: налаштування недоступні, TikTok пропущено для цього допису."
             in text
         ) == (mode == "unavailable")
     assert creator.call_count == int(mode != "draft")

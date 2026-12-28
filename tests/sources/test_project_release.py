@@ -695,13 +695,13 @@ def test_scan_sends_notice_or_preview(
     assert f"Threads\n  Exact text.\n{VIDEO_LABEL}" in message[1]
     assert message[1].count(AI_VIDEO_CAPTION_LABEL) == 1
     has_row = mode == "direct" and target
-    assert ("TikTok account: Creator" in message[1]) == has_row
+    assert ("Акаунт TikTok: Creator" in message[1]) == has_row
     assert creator.call_count == int(has_row)
     if has_row:
         buttons = message[2]["inline_keyboard"]
         assert buttons[-2] == [
             {
-                "text": "Only me",
+                "text": "Лише я",
                 "callback_data": f"ttp:me:{store.preview_item_id.return_value}",
             }
         ]
@@ -713,7 +713,7 @@ def test_scan_sends_notice_or_preview(
         api.send_photo.assert_called_once_with(7, PNG)
         assert "  Exact text.\n" in message[1]
         buttons = message[2]["inline_keyboard"][0]
-        assert [button["text"] for button in buttons] == ["Approve", "Reject"]
+        assert [button["text"] for button in buttons] == ["Схвалити", "Відхилити"]
         store.set_preview_message.assert_called_once_with(
             store.preview_item_id.return_value, 17
         )
@@ -962,7 +962,7 @@ def test_post_scan_sends_text_only_notice_or_split_preview(approval):
     else:
         assert len(messages) == 2 and messages[0][2] is None
         assert "".join(message[1] for message in messages).endswith(
-            post_de + "\n\nApprove this release, or reject it?"
+            post_de + "\n\nСхвалити цей випуск чи відхилити?"
         )
         buttons = messages[1][2]["inline_keyboard"][0]
         item_id = store.preview_item_id.return_value
@@ -1000,7 +1000,7 @@ def test_image_post_intake_and_preview(name, photo, ai):
     suffix = "\n\n" + AI_IMAGE_CAPTION_LABEL if ai else ""
     assert f"LinkedIn DE\n{stored.post_de}{suffix}" in message
     assert message.endswith(
-        f"Threads\n{stored.post_threads}{suffix}\n\nApprove this release, or reject it?"
+        f"Threads\n{stored.post_threads}{suffix}\n\nСхвалити цей випуск чи відхилити?"
     )
 
 

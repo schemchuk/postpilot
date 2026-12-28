@@ -132,7 +132,7 @@ def test_webhook_stores_and_answers_callback_once_and_dispatches_each_delivery(
         call(
             "https://api.telegram.org/botfake-bot/answerCallbackQuery",
             timeout=5,
-            json={"callback_query_id": "button", "text": "Received, working on it"},
+            json={"callback_query_id": "button", "text": "Отримав, працюю"},
             headers=None,
         ),
         dispatch,

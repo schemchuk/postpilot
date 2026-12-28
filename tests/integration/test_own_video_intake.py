@@ -83,7 +83,7 @@ def test_rejected_size_duplicate_and_skip(bot, conn, media):
     event(text="/work ai")
     assert (
         api.send_message.call_args.args[1]
-        == "Send a video with caption: /work [ai] [interview text]"
+        == "Надішли відео з підписом: /work [ai] [текст інтерв'ю]"
     )
     event(video=media, caption="/work", update_id=500)
     video_id, prompt, *_ = video_row(conn, media)
@@ -94,10 +94,10 @@ def test_rejected_size_duplicate_and_skip(bot, conn, media):
     event(video=media, caption="/work", update_id=500)
     assert api.send_message.call_count == 3
     event(video=media, caption="/work")
-    api.send_message.assert_called_with(12, "This video was already added.")
+    api.send_message.assert_called_with(12, "Це відео вже додано.")
     message_id = event(action=f"own:gen:{video_id}")
     api.send_message.assert_called_with(
-        12, "Add the interview text first.", reply_to_message_id=message_id
+        12, "Спершу додай текст інтерв'ю.", reply_to_message_id=message_id
     )
     api.answer_callback_query.assert_not_called()
     event(action=f"own:skip:{video_id}")
@@ -108,7 +108,7 @@ def test_rejected_size_duplicate_and_skip(bot, conn, media):
     assert video_row(conn, media)[2:] == ("", "collecting", None)
     message_id = event(action=f"own:gen:{video_id}")
     api.send_message.assert_called_with(
-        12, "Already handled", reply_to_message_id=message_id
+        12, "Вже оброблено", reply_to_message_id=message_id
     )
     model.complete.assert_not_called()
 
@@ -185,9 +185,9 @@ def test_generation_regeneration_and_approval(bot, conn, repo, media, monkeypatc
     assert [v.text for v in repo.get_variants(item_id)] == ["Deutsch", "Українська"]
     api.send_video.assert_called_once_with(12, "file")
     preview = api.send_message.call_args.args[1]
-    assert "Channels: LinkedIn DE, Threads\nOwn video · AI label: yes" in preview
-    assert "UA (not published: LinkedIn UA paused)\nУкраїнська" in preview
-    assert "Reels skipped: video is 91 s (3-90 s allowed)" in preview
+    assert "Channels: LinkedIn DE, Threads\nВласне відео · позначка ШІ: yes" in preview
+    assert "UA (не публікується: LinkedIn UA на паузі)\nУкраїнська" in preview
+    assert "Reels пропущено: відео триває 91 s (3-90 s allowed)" in preview
 
     humanizer.return_value = (HumanizedPost("Aktualisiert"), HumanizedPost("Оновлено"))
     event(action=f"regen:{item_id}", update_id=502)
@@ -225,7 +225,7 @@ def test_generate_does_not_answer_callback_query(bot, conn, media, monkeypatch):
     event(action=f"own:gen:{video_row(conn, media)[0]}")
     assert video_row(conn, media)[3] == "generated"
     api.answer_callback_query.assert_not_called()
-    assert "Own video · AI label: no" in api.send_message.call_args.args[1]
+    assert "Власне відео · позначка ШІ: no" in api.send_message.call_args.args[1]
 
 
 def buttons(api, prompt):
@@ -255,7 +255,7 @@ def test_guided_video_generates_preview(bot, conn, media, monkeypatch):
     kind = buttons(api, _KIND)
     event(text="Before choosing kind")
     api.send_message.assert_called_with(12, _KIND)
-    event(action=kind["AI-generated"])
+    event(action=kind["Створене ШІ"])
     buttons(api, _VIDEO)
     event(text="Before uploading video", reply_to_message={"message_id": -1})
     api.send_message.assert_called_with(12, _VIDEO)
@@ -268,11 +268,11 @@ def test_guided_video_generates_preview(bot, conn, media, monkeypatch):
     api.send_message.assert_called_with(
         12, "Choose Upload description, No description, or Cancel."
     )
-    event(action=description["Upload description"])
+    event(action=description["Додати опис"])
     text = buttons(api, _TEXT)
-    message_id = event(action=text["Done"])
+    message_id = event(action=text["Готово"])
     api.send_message.assert_called_with(
-        12, "Add the text first.", reply_to_message_id=message_id
+        12, "Спершу додай текст.", reply_to_message_id=message_id
     )
     model.complete.assert_not_called()
     event(text="Питання", update_id=700)
@@ -282,18 +282,18 @@ def test_guided_video_generates_preview(bot, conn, media, monkeypatch):
     api.download_file.return_value = "Відповідь".encode()
     event(document={"file_id": "description", "file_name": "answer.TXT"})
     api.send_message.assert_called_with(12, "Text added (18 chars).")
-    event(action=text["Done"])
+    event(action=text["Готово"])
     _, _, interview, status, item_id = video_row(conn, media)
     assert (interview, status) == ("Питання\n\nВідповідь", "generated")
     assert item_id is not None
-    assert "Own video · AI label: yes" in api.send_message.call_args.args[1]
-    assert "Reels skipped: video is 91 s" in api.send_message.call_args.args[1]
+    assert "Власне відео · позначка ШІ: yes" in api.send_message.call_args.args[1]
+    assert "Reels пропущено: відео триває 91 s" in api.send_message.call_args.args[1]
     assert humanizer.call_args.kwargs["soft"] is True
     api.send_video.assert_called_once_with(12, "file")
     event(text="Питання", update_id=700)
-    message_id = event(action=text["Done"])
+    message_id = event(action=text["Готово"])
     api.send_message.assert_called_with(
-        12, "Already handled", reply_to_message_id=message_id
+        12, "Вже оброблено", reply_to_message_id=message_id
     )
     model.complete.assert_called_once()
     api.answer_callback_query.assert_not_called()
@@ -302,8 +302,8 @@ def test_guided_video_generates_preview(bot, conn, media, monkeypatch):
 @pytest.mark.parametrize(
     "kind, duration, action, state",
     [
-        ("Original", 3, "Approve", ItemState.APPROVED),
-        ("AI-generated", 90, "Skip", ItemState.SKIPPED),
+        ("Власне", 3, "Схвалити", ItemState.APPROVED),
+        ("Створене ШІ", 90, "Пропустити", ItemState.SKIPPED),
     ],
 )
 def test_guided_no_description(bot, conn, repo, media, kind, duration, action, state):
@@ -311,26 +311,26 @@ def test_guided_no_description(bot, conn, repo, media, kind, duration, action, s
     event(text="/work")
     event(action=buttons(api, _KIND)[kind])
     event(video={**media, "duration": duration})
-    no_description = buttons(api, _DESCRIPTION)["No description"]
+    no_description = buttons(api, _DESCRIPTION)["Без опису"]
     event(action=no_description)
     _, _, interview, status, item_id = video_row(conn, media)
     assert (interview, status) == ("", "generated")
     assert repo.get_item(item_id).state == ItemState.AWAITING_APPROVAL
     assert {v.lang: v.text for v in repo.get_variants(item_id)} == {"ua": "", "de": ""}
-    label = "yes" if kind == "AI-generated" else "no"
+    label = "yes" if kind == "Створене ШІ" else "no"
     assert buttons(
         api,
-        f"Own video · no description · Instagram, Facebook, YouTube, TikTok · AI label: {label}",
+        f"Власне відео · без опису · Instagram, Facebook, YouTube, TikTok · позначка ШІ: {label}",
     ) == {
-        "Approve": f"approve:{item_id}",
-        "Skip": f"skip:{item_id}",
+        "Схвалити": f"approve:{item_id}",
+        "Пропустити": f"skip:{item_id}",
     }
     api.send_video.assert_called_once_with(12, "file")
     event(action=f"{action.lower()}:{item_id}")
     assert repo.get_item(item_id).state == state
     message_id = event(action=no_description)
     api.send_message.assert_called_with(
-        12, "Already handled", reply_to_message_id=message_id
+        12, "Вже оброблено", reply_to_message_id=message_id
     )
     model.complete.assert_not_called()
 
@@ -339,17 +339,17 @@ def test_guided_no_description(bot, conn, repo, media, kind, duration, action, s
 def test_guided_no_description_refuses_ineligible_video(bot, conn, media, duration):
     api, model, event = bot
     event(text="/work")
-    event(action=buttons(api, _KIND)["Original"])
+    event(action=buttons(api, _KIND)["Власне"])
     event(video={**media, "duration": duration})
     description = buttons(api, _DESCRIPTION)
-    message_id = event(action=description["No description"])
+    message_id = event(action=description["Без опису"])
     api.send_message.assert_called_with(
         12,
         f"Video is {duration} s: Reels need 3-90 s. Upload a description to post on LinkedIn.",
         reply_to_message_id=message_id,
     )
     assert video_row(conn, media)[3:] == ("collecting", None)
-    event(action=description["Upload description"])
+    event(action=description["Додати опис"])
     buttons(api, _TEXT)
     api.send_video.assert_not_called()
     model.complete.assert_not_called()
@@ -361,19 +361,19 @@ def test_cancel_guided_intake_at_each_step(bot, conn, media, step):
     event(text="/work")
     current = buttons(api, _KIND)
     if step != _KIND:
-        event(action=current["Original"])
+        event(action=current["Власне"])
         current = buttons(api, _VIDEO)
     if step in {_DESCRIPTION, _TEXT}:
         event(document={**media, "mime_type": "video/mp4"})
         current = buttons(api, _DESCRIPTION)
     if step == _TEXT:
-        event(action=current["Upload description"])
+        event(action=current["Додати опис"])
         current = buttons(api, _TEXT)
-    message_id = event(action=current["Cancel"])
-    api.edit_message_text.assert_called_once_with(12, message_id, "Cancelled")
-    message_id = event(action=current["Cancel"])
+    message_id = event(action=current["Скасувати"])
+    api.edit_message_text.assert_called_once_with(12, message_id, "Скасовано")
+    message_id = event(action=current["Скасувати"])
     api.send_message.assert_called_with(
-        12, "Already handled", reply_to_message_id=message_id
+        12, "Вже оброблено", reply_to_message_id=message_id
     )
     row = video_row(conn, media)
     if step in {_KIND, _VIDEO}:
@@ -389,9 +389,9 @@ def test_guided_expiry_uses_last_step_and_releases_text_to_s2(bot, media, clock)
     api, model, event = bot
     event(text="/work")
     kind = buttons(api, _KIND)
-    event(action=kind["Original"])
+    event(action=kind["Власне"])
     event(video=media)
-    event(action=buttons(api, _DESCRIPTION)["Upload description"])
+    event(action=buttons(api, _DESCRIPTION)["Додати опис"])
     text = buttons(api, _TEXT)
     clock.return_value += 3599
     event(text="Ще активно")
@@ -399,9 +399,9 @@ def test_guided_expiry_uses_last_step_and_releases_text_to_s2(bot, media, clock)
     clock.return_value += 3599
     model.complete.assert_not_called()
     clock.return_value += 1
-    message_id = event(action=text["Done"])
+    message_id = event(action=text["Готово"])
     api.send_message.assert_called_with(
-        12, "Expired, send /work again.", reply_to_message_id=message_id
+        12, "Час минув, надішли /work ще раз.", reply_to_message_id=message_id
     )
     model.complete.return_value = "Übersetzt"
     event(text="Окремий допис")
@@ -411,7 +411,7 @@ def test_guided_expiry_uses_last_step_and_releases_text_to_s2(bot, media, clock)
 def test_new_work_replaces_guided_intake(bot, conn, media):
     api, model, event = bot
     event(text="/work")
-    event(action=buttons(api, _KIND)["Original"])
+    event(action=buttons(api, _KIND)["Власне"])
     event(video=media)
     description = buttons(api, _DESCRIPTION)
     event(text="/work", update_id=701)
@@ -419,11 +419,11 @@ def test_new_work_replaces_guided_intake(bot, conn, media):
     event(text="/work", update_id=701)
     assert buttons(api, _KIND) == current
     assert video_row(conn, media)[3:] == ("skipped", None)
-    message_id = event(action=description["Upload description"])
+    message_id = event(action=description["Додати опис"])
     api.send_message.assert_called_with(
-        12, "Already handled", reply_to_message_id=message_id
+        12, "Вже оброблено", reply_to_message_id=message_id
     )
-    event(action=current["AI-generated"])
+    event(action=current["Створене ШІ"])
     buttons(api, _VIDEO)
     # The replaced intake's video was never posted, so the same file is taken again.
     event(video=media)

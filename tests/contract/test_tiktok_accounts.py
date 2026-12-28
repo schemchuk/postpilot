@@ -155,7 +155,7 @@ def test_renew_for_an_account_writes_only_its_token():
     assert store.saved == [(ACCOUNT.name, "rotated-code-1")]
     assert store.tokens["tiktok"].refresh_token == "own"
     assert telegram.send_message.call_args.args[1] == (
-        "TikTok @plitkivtsi token renewed until 2027-11-30"
+        "Токен TikTok @plitkivtsi оновлено до 2027-11-30"
     )
     renewed.assert_called_once_with(ACCOUNT.name)
 
@@ -169,7 +169,7 @@ def test_renew_refuses_a_consent_of_another_tiktok_user():
         assert handler.handle_message(1, 3, f"/renew code-1 {state}")
     assert store.saved == []
     assert telegram.send_message.call_args.args[1] == (
-        "Token renewal failed. Use a fresh renewal link."
+        "Токен не оновився. Візьми нове посилання для оновлення."
     )
     renewed.assert_not_called()
 

@@ -56,9 +56,7 @@ class TelegramInbox:
         try:
             translation = translate_to_german(self.model, text)
         except AIError:
-            self.api.send_message(
-                chat_id, "Переклад не вдався. Надішли текст ще раз."
-            )
+            self.api.send_message(chat_id, "Переклад не вдався. Надішли текст ще раз.")
             return
         if len(translation) > LINKEDIN_TEXT_LIMIT:
             self.api.send_message(

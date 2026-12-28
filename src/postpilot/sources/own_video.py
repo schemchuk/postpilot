@@ -199,7 +199,8 @@ class OwnVideoInbox:
     ) -> UUID | None:
         if (media.get("file_size") or 0) > _FILE_LIMIT:
             self.api.send_message(
-                chat, "Відео понад 20 МБ: надішли його як відео, а не файлом, або скороти."
+                chat,
+                "Відео понад 20 МБ: надішли його як відео, а не файлом, або скороти.",
             )
             return None
         id = self.store.add(chat, media, ai, text)
@@ -221,7 +222,10 @@ class OwnVideoInbox:
                 "inline_keyboard": [
                     [
                         {"text": label, "callback_data": f"own:{action}:{id}"}
-                        for label, action in (("Написати", "gen"), ("Пропустити", "skip"))
+                        for label, action in (
+                            ("Написати", "gen"),
+                            ("Пропустити", "skip"),
+                        )
                     ]
                 ]
             },
@@ -504,7 +508,9 @@ class OwnVideoInbox:
         label = "так" if video.ai_generated else "ні"
         details = f"Власне відео · позначка ШІ: {label}"
         if not video.reels_eligible:
-            details += f"\nReels пропущено: відео триває {video.duration} с (можна 3-90 с)"
+            details += (
+                f"\nReels пропущено: відео триває {video.duration} с (можна 3-90 с)"
+            )
         try:
             self.api.send_video(video.chat_id, video.file_id)
         except TelegramError:

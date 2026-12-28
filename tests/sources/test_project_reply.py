@@ -235,8 +235,8 @@ def test_tap_reply_sends_a_preview_with_reply_buttons():
     assert f"Comment: {COMMENT}" in text and REPLY in text
     assert markup["inline_keyboard"] == [
         [
-            {"text": "Approve", "callback_data": f"rapprove:{reply_uuid}"},
-            {"text": "Reject", "callback_data": f"rreject:{reply_uuid}"},
+            {"text": "Схвалити", "callback_data": f"rapprove:{reply_uuid}"},
+            {"text": "Відхилити", "callback_data": f"rreject:{reply_uuid}"},
         ]
     ]
     replies.set_preview_message.assert_called_once_with(reply_uuid, 31)

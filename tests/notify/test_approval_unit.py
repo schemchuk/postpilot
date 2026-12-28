@@ -85,7 +85,7 @@ def test_approve_records_sender(fail_on, caplog):
     ApprovalHandler(repo, api, USER).handle_update(callback(f"approve:{repo.item.id}"))
     assert repo.item.state == ItemState.APPROVED
     assert repo.item.approved_by == USER
-    assert api.calls == [("edit", CHAT, 12, "Approved")]
+    assert api.calls == [("edit", CHAT, 12, "Схвалено")]
     if fail_on:
         assert caplog.messages == ["Telegram callback reply failed"]
 
@@ -114,7 +114,7 @@ def test_video_approval_persists_when_reply_fails():
 
     assert store.approved_by == USER
     assert api.calls == [
-        ("caption", CHAT, 12, "Video approved"),
+        ("caption", CHAT, 12, "Відео схвалено"),
     ]
 
 
@@ -125,7 +125,7 @@ def test_stale_button_sends_refusal(state, action):
     api = RecordingApi()
     ApprovalHandler(repo, api, USER).handle_update(callback(f"{action}:{repo.item.id}"))
     assert repo.calls == [("get_item", repo.item.id)]
-    assert api.calls == [("send", CHAT, 12, "Already handled")]
+    assert api.calls == [("send", CHAT, 12, "Вже оброблено")]
 
 
 @pytest.mark.parametrize(
@@ -209,14 +209,14 @@ def test_profile_commands_preserve_text_and_only_reply_with_length(caplog):
     send("/profile@SampleBot \n private\nбіографія \n")
     assert state.profile == "private\nбіографія"
     api.send_message.assert_called_with(
-        CHAT, f"Profile saved ({len(state.profile)} characters)."
+        CHAT, f"Профіль збережено ({len(state.profile)} знаків)."
     )
     send("/profile_add@SampleBot\nnext\nline")
     assert state.profile == "private\nбіографія\nnext\nline"
     send("/profile   ")
-    api.send_message.assert_called_with(CHAT, "Usage: /profile <text>")
+    api.send_message.assert_called_with(CHAT, "Як: /profile <текст>")
     send("/profile_add")
-    api.send_message.assert_called_with(CHAT, "Usage: /profile_add <text>")
+    api.send_message.assert_called_with(CHAT, "Як: /profile_add <text>")
     assert state.profile == "private\nбіографія\nnext\nline"
     send("/profile " + "я" * 20_000)
     assert state.profile == "я" * 20_000
@@ -228,7 +228,7 @@ def test_profile_commands_preserve_text_and_only_reply_with_length(caplog):
     assert state.profile == "я" * 20_000
     send("/profile_clear@SampleBot")
     assert state.profile is None
-    api.send_message.assert_called_with(CHAT, "Profile cleared.")
+    api.send_message.assert_called_with(CHAT, "Профіль очищено.")
     for private in ("private", "біографія", "next", "overflow", "яя"):
         assert private not in caplog.text
         assert all(
@@ -248,6 +248,6 @@ def test_unavailable_regeneration_keeps_current_state(source, has_callback):
         callback(f"regen:{repo.item.id}")
     )
     assert repo.item.state == ItemState.AWAITING_APPROVAL
-    assert api.calls == [("send", CHAT, 12, "Regeneration is unavailable")]
+    assert api.calls == [("send", CHAT, 12, "Переписати не можна")]
     if regenerate:
         regenerate.assert_not_called()

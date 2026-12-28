@@ -476,7 +476,9 @@ def poll_telegram(settings: Settings, conn: Connection[TupleRow]) -> None:
                 )
                 recovered.add(item.id)
                 try:
-                    notifier.send_alert("Regeneration interrupted, previous draft kept")
+                    notifier.send_alert(
+                        "Переписування перервано, залишено попередню чернетку"
+                    )
                 finally:
                     _weekly_preview(notifier, repo, item, interrupted)
             except Exception as error:  # noqa: BLE001 - continue processing updates
@@ -546,9 +548,11 @@ def _send_profile_advice(
     try:
         profile = state.get_linkedin_profile()
         if not profile:
-            api.send_message(chat_id, "No profile stored. Send /profile <text> first.")
+            api.send_message(
+                chat_id, "Профіль не збережено. Спершу надішли /profile <текст>."
+            )
         elif model is None:
-            api.send_message(chat_id, "Profile advice requires an AI key.")
+            api.send_message(chat_id, "Для порад щодо профілю потрібен ключ ШІ.")
         else:
             github = GitHubClient(
                 settings.github_owner, settings.github_token, client=client
@@ -558,12 +562,12 @@ def _send_profile_advice(
                 chat_id,
                 f"profile-advice-{_now().date().isoformat()}.md",
                 advice.encode("utf-8"),
-                caption="Profile advice",
+                caption="Поради щодо профілю",
             )
     except Exception as error:  # noqa: BLE001 - advisory failures must not fail the poll
         logger.warning("Profile advisor failed (%s)", type(error).__name__)
         try:
-            api.send_message(chat_id, "Advice failed")
+            api.send_message(chat_id, "Порад не вийшло")
         except Exception as reply_error:  # noqa: BLE001 - best-effort failure reply
             logger.warning(
                 "Profile advisor reply failed (%s)", type(reply_error).__name__
@@ -681,7 +685,7 @@ def publish_reels(
             logger.warning("Project configuration invalid: %s", error)
             daily_notice(
                 "projects:config",
-                "Project publishing held: config/projects.toml is invalid.",
+                "Публікацію проєктів зупинено: config/projects.toml хибний.",
             )
             projects = Projects()
         for project in projects:
@@ -796,7 +800,7 @@ def publish_reels(
             item_id: UUID, name: str, result: ChannelResult, *, links: bool = True
         ) -> None:
             if result.outcome == "skipped" and result.error is not None:
-                alert(notify, f"{name}: skipped, {result.error}.")
+                alert(notify, f"{name}: пропущено, {result.error}.")
             if result.outcome == "published":
                 for publication in repo.list_publications(item_id):
                     if (
@@ -808,7 +812,7 @@ def publish_reels(
                             label = account_label(name, "tiktok", tiktok.handle)
                             caption = tiktok.caption(publication.remote_id)
                             if caption is None:
-                                alert(notify, f"{label}: posted")
+                                alert(notify, f"{label}: опубліковано")
                             else:
                                 # The tiktok channel keeps its notice unchanged.
                                 options: dict[str, Any] = (
@@ -824,7 +828,7 @@ def publish_reels(
                                 )
                         elif links:
                             link = permalinks[name](publication.remote_id)
-                            alert(notify, f"{name}: published {link}")
+                            alert(notify, f"{name}: опубліковано {link}")
                         break
 
         own_video_failed = False
@@ -1014,19 +1018,17 @@ def check_tokens(settings: Settings, conn: Connection[TupleRow]) -> None:
             if token is not None and provider == "instagram":
                 remaining = days_left(token.expires_at, now)
                 if remaining <= 0:
-                    message = "token missing or invalid"
+                    message = "токена немає або він недійсний"
                 elif remaining <= 14:
-                    message = (
-                        f"token expires in {ceil(remaining)} day(s); re-import manually"
-                    )
+                    message = f"токен спливає за {ceil(remaining)} дн.; імпортуй його заново вручну"
             try:
                 if token is None or not token_is_valid(
                     config, client, token.access_token
                 ):
                     message = (
-                        "Page token missing or invalid"
+                        "токена сторінки немає або він недійсний"
                         if provider == "facebook"
-                        else "token missing or invalid"
+                        else "токена немає або він недійсний"
                     )
             except TransientChannelError:
                 logger.warning("%s token validation unavailable", provider)
@@ -1064,9 +1066,9 @@ def check_tokens(settings: Settings, conn: Connection[TupleRow]) -> None:
                         now.date(),
                         partial(
                             notifier.send_alert,
-                            f"{label}: token missing or refresh failed; re-run local "
-                            'consent from docs/runbook.md ("YouTube Shorts setup"), '
-                            f"then run {command}",
+                            f"{label}: токена немає або він не оновився; повтори локальну "
+                            'згоду з docs/runbook.md ("YouTube Shorts setup"), '
+                            f"потім запусти {command}",
                         ),
                     )
         managers = _managers(settings, store, client)
@@ -1152,8 +1154,8 @@ def _generate_weekly(
         texts[index] = humanized.text
         if humanized.soft_score is not None and warnings is not None:
             warnings.append(
-                f"Humanizer {lang.upper()}: not passed "
-                f"(score {humanized.soft_score}), check the text"
+                f"Humanizer {lang.upper()}: не пройдено "
+                f"(оцінка {humanized.soft_score}), перевір текст"
             )
         trace(
             "draft-weekly",
@@ -1267,15 +1269,15 @@ def _regenerate_weekly(
             row = weekly.get_by_item(item_id)
             if row is None:
                 repo.transition(item_id, awaiting, expected_state=draft)
-                notifier.send_alert("Regeneration is unavailable for this item")
+                notifier.send_alert("Цей допис переписати не можна")
                 return
             assert row.repo is not None
             facts = row.facts
             if facts.get("prompt") == "planned" or model is None:
                 alert = (
-                    "Regeneration is unavailable for a planned part"
+                    "Заплановану частину переписати не можна"
                     if facts.get("prompt") == "planned"
-                    else "Regeneration is unavailable"
+                    else "Переписати не можна"
                 )
                 item = repo.transition(item_id, awaiting, expected_state=draft)
             else:
@@ -1332,7 +1334,7 @@ def _regenerate_weekly(
             item = repo.transition(item_id, awaiting, expected_state=draft)
             if isinstance(error, _WeeklyGenerationError):
                 step = str(error)
-            alert = f"Regeneration failed, previous draft kept ({step})"
+            alert = f"Переписати не вдалося, залишено попередню чернетку ({step})"
 
         if alert:
             try:
@@ -1427,11 +1429,9 @@ def draft_weekly(settings: Settings, conn: Connection[TupleRow]) -> None:
                 weekly.record_outcome(
                     week, "no_activity", None, {"excluded_repos": excluded}
                 )
-                message = (
-                    "No weekly post this week: no new public project with commits."
-                )
+                message = "Цього тижня допису немає: немає нового публічного проєкту з комітами."
                 if excluded:
-                    message += f"\nActive, already posted: {', '.join(excluded)}. Use /series to continue one."
+                    message += f"\nАктивні, про них уже був допис: {', '.join(excluded)}. Продовжити один можна через /series."
                 notifier.send_alert(message)
                 return
             name = chosen
@@ -1526,15 +1526,15 @@ def draft_weekly(settings: Settings, conn: Connection[TupleRow]) -> None:
         if isinstance(result, str):
             reason = result
             trace("draft-weekly", "model-skip", repo=name, reason_chars=len(reason))
-            message = f"No weekly post this week ({name}): {reason}"
+            message = f"Цього тижня допису немає ({name}): {reason}"
             with conn.transaction():
                 weekly.record_outcome(
                     week, "skipped", name, {**facts, "reason": reason}
                 )
                 if series is not None and series_store.complete(series_id=series.id):
-                    message += f"\nThe series about {name} ended."
+                    message += f"\nСерію про {name} завершено."
                     if (following := series_store.get_active()) is not None:
-                        message += f"\nNext series started: {following.repo}."
+                        message += f"\nПочато наступну серію: {following.repo}."
             notifier.send_alert(message)
             return
 

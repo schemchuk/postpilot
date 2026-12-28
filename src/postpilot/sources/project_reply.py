@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 from postpilot.notify.handles import account_label
 from postpilot.notify.telegram import Notifier
+from postpilot.notify.words import WEEKDAYS, status_label
 from postpilot.projects import Project, Projects
 from postpilot.sources.release_assets import (
     ProjectRelease,
@@ -22,7 +23,6 @@ REPLY_LIMIT = 10_000  # YouTube's limit for a comment, in characters
 _TARGET = re.compile(r"reel/([a-z0-9]+(?:-[a-z0-9]+)*)")
 # A top-level comment (thread) id; a reply's id has a dot and is refused.
 _COMMENT = re.compile(r"[A-Za-z0-9_-]{10,100}")
-_WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 
 def read_reply(
@@ -87,12 +87,12 @@ def reply_notice(
     projects: Projects,
 ) -> str:
     local = reply.release_at.astimezone(ZoneInfo("Europe/Berlin"))
-    when = f"{_WEEKDAYS[local.weekday()]} {local:%d.%m %H:%M} Berlin"
+    when = f"{WEEKDAYS[local.weekday()]} {local:%d.%m %H:%M} за Берліном"
     target = store.target(reply.project, reply.target)
     videos = target.videos if target is not None else {}
     lines = [
-        f"Project {project.key} {reply.tag} · replies on reel/{reply.target} · {when} · {status}",
-        f"Comment: {reply.comment}",
+        f"Проєкт {project.key} {reply.tag} · відповідь під reel/{reply.target} · {when} · {status_label(status)}",
+        f"Коментар: {reply.comment}",
     ]
     for channel in reply.channels:
         account = projects.account(channel)
@@ -106,7 +106,7 @@ def reply_notice(
             f"{name}: https://www.youtube.com/watch?v={video}&lc={quote(reply.comment)}"
         )
     lines += [
-        "Reply (as written, no AI label):",
+        "Відповідь (як написано, без позначки ШІ):",
         reply.reply,
         f"https://github.com/{project.repo}/releases/tag/{quote(reply.tag)}",
     ]

@@ -107,16 +107,16 @@ def _post(
             stored,
             "\n".join(
                 [
-                    _heading(stored, "failed"),
-                    f"Comment: {reply.comment}",
-                    f"Reply:\n{reply.reply}",
-                    f"Error: {str(error)[:300]}",
+                    _heading(stored, "не вдалося"),
+                    f"Коментар: {reply.comment}",
+                    f"Відповідь:\n{reply.reply}",
+                    f"Помилка: {str(error)[:300]}",
                     (
-                        "It may have been posted. Retry reads the thread first and "
-                        "does not post it twice."
+                        "Можливо, її опубліковано. «Повторити» спершу читає гілку "
+                        "і не публікує двічі."
                     )
                     if isinstance(error, UncertainPublication)
-                    else "Nothing was posted. Retry posts it in the next run.",
+                    else "Нічого не опубліковано. «Повторити» опублікує під час наступного запуску.",
                 ]
             ),
             "failed",
@@ -130,11 +130,11 @@ def _post(
         stored,
         "\n".join(
             [
-                _heading(stored, "posted"),
+                _heading(stored, "опубліковано"),
                 f"{_name(projects, channel)}: {reply_link(video, reply_id)}",
-                f"Comment by {thread.author}:" if thread.author else "Comment:",
+                f"Коментар від {thread.author}:" if thread.author else "Коментар:",
                 thread.text[:1000],
-                f"Reply:\n{reply.reply}",
+                f"Відповідь:\n{reply.reply}",
             ]
         ),
         "posted",
@@ -167,8 +167,8 @@ def _delete(
             store,
             notifier,
             stored,
-            f"{_heading(stored, 'delete failed')}\nError: {str(error)[:300]}\n"
-            "The reply stays on YouTube; Delete tries again.",
+            f"{_heading(stored, 'не видалено')}\nПомилка: {str(error)[:300]}\n"
+            "Відповідь лишається на YouTube; «Видалити» спробує ще раз.",
             "posted",
         )
         return
@@ -177,14 +177,14 @@ def _delete(
         store,
         notifier,
         stored,
-        f"{_heading(stored, 'deleted')}\n{_name(projects, channel)}: reply removed",
+        f"{_heading(stored, 'видалено')}\n{_name(projects, channel)}: відповідь прибрано",
         None,
     )
 
 
 def _heading(stored: StoredReply, status: str) -> str:
     reply = stored.reply
-    return f"Project {reply.project} {reply.tag} · replies on reel/{reply.target} · {status}"
+    return f"Проєкт {reply.project} {reply.tag} · відповідь під reel/{reply.target} · {status}"
 
 
 def _notify(

@@ -32,12 +32,12 @@ REEL = ReelVideo(b"video", "Beschreibung", 60, False, tiktok=TikTokChoice("SELF_
 OPEN_TIKTOK = {
     "inline_keyboard": [
         [
-            {"text": "Open TikTok", "url": "https://www.tiktok.com/"},
-            {"text": "Done", "callback_data": ANY},
+            {"text": "Відкрити TikTok", "url": "https://www.tiktok.com/"},
+            {"text": "Готово", "callback_data": ANY},
         ]
     ]
 }
-ASK = "\n\nPosted it from your TikTok inbox?"
+ASK = "\n\nВиклав його зі вхідних TikTok?"
 
 
 @pytest.mark.parametrize(
@@ -224,7 +224,7 @@ def test_project_without_choice_goes_to_inbox_and_caption_is_available(ref, capt
         api.send_message.assert_called_once_with(
             1,
             "tiktok: no TikTok choice by release time, sent to your TikTok inbox. "
-            f"Finish in the TikTok app.\nCaption to copy:\n{caption}{note}{ASK}",
+            f"Finish in the TikTok app.\nПідпис, щоб скопіювати:\n{caption}{note}{ASK}",
             OPEN_TIKTOK,
         )
     assert paths == (
@@ -323,7 +323,7 @@ def test_direct_rate_and_spam_errors_remain_pending(code):
             "Beschreibung",
             (
                 "tiktok: no TikTok choice by release time, sent to your TikTok inbox. "
-                "Finish in the TikTok app.\nCaption to copy:\nBeschreibung" + ASK
+                "Finish in the TikTok app.\nПідпис, щоб скопіювати:\nBeschreibung" + ASK
             ),
         ),
         (

@@ -37,23 +37,22 @@ def _check_token(
     if remaining is None:
         # Volodymyr's own TikTok is optional; a declared extra account is not.
         optional = isinstance(manager, TikTokTokenManager) and manager.handle is None
-        return "missing", None if optional else "token missing"
+        return "missing", None if optional else "токена немає"
     if remaining <= 0:
-        return "expired", "token expired, items will be held"
+        return "expired", "токен сплив, дописи чекатимуть"
 
     days = ceil(remaining)
-    unit = "day" if days == 1 else "days"
-    expiry_alert = f"token expires in {days} {unit}"
+    expiry_alert = f"токен спливає за {days} дн."
     if isinstance(manager, TikTokTokenManager):
         try:
             manager.try_refresh()
         except TikTokTokenUnavailable:
-            return "refresh_failed", "consent missing or revoked, items will be held"
+            return "refresh_failed", "згоди немає або її відкликано, дописи чекатимуть"
         except Exception as error:  # noqa: BLE001 - isolate provider refresh failures
             logger.warning("Token refresh failed (%s)", type(error).__name__)
-            return "refresh_failed", "token refresh failed"
+            return "refresh_failed", "токен не оновився"
         if remaining <= manager.refresh_under_days:
-            return "expiring", f"refresh {expiry_alert}"
+            return "expiring", f"оновлення: {expiry_alert}"
         return "healthy", None
     if remaining <= manager.refresh_under_days:
         try:

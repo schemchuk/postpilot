@@ -269,8 +269,8 @@ def test_tap_edit_sends_a_preview_with_edit_buttons():
     markup = api.send_message.call_args.args[2]
     assert markup["inline_keyboard"] == [
         [
-            {"text": "Approve", "callback_data": f"eapprove:{edit_uuid}"},
-            {"text": "Reject", "callback_data": f"ereject:{edit_uuid}"},
+            {"text": "Схвалити", "callback_data": f"eapprove:{edit_uuid}"},
+            {"text": "Відхилити", "callback_data": f"ereject:{edit_uuid}"},
         ]
     ]
     edits.set_preview_message.assert_called_once_with(edit_uuid, 31)

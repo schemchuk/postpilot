@@ -17,8 +17,8 @@ from postpilot.sources.series import (
 
 USER = 321
 CHAT = 456
-USAGE = "Usage: /series_start <repo> [parts (2-10)]"
-NEXT_USAGE = "Usage: /series_next <repo> [parts (2-10)]"
+USAGE = "Як: /series_start <repo> [частин (2-10)]"
+NEXT_USAGE = "Як: /series_next <repo> [частин (2-10)]"
 
 
 def series(total):
@@ -74,7 +74,7 @@ def test_active_series(bot, total, expected):
     send, store, _, factory = bot
     store.get_active.return_value = series(total)
     send("/series@my_bot").assert_called_once_with(
-        CHAT, f"Active series: alpha, next part {expected}"
+        CHAT, f"Активна серія: alpha, наступна частина {expected}"
     )
     factory.assert_not_called()
 
@@ -83,27 +83,27 @@ def test_active_series(bot, total, expected):
 def test_no_active_series(bot, posted):
     send, store, _, _ = bot
     store.posted_repos.return_value = posted
-    expected = "No active series.\n"
+    expected = "Активної серії немає.\n"
     if posted:
         expected += "Posted repos: a, b.\n"
     send("/series").assert_called_once_with(
-        CHAT, expected + "Start one with /series_start <repo> [parts]."
+        CHAT, expected + "Почни через /series_start <repo> [частин]."
     )
 
 
 @pytest.mark.parametrize(
     ("args", "parts", "label"),
     [
-        ("alpha 2", 2, "2 parts"),
-        ("alpha 10", 10, "10 parts"),
-        ("alpha", None, "open-ended"),
+        ("alpha 2", 2, "частин: 2"),
+        ("alpha 10", 10, "частин: 10"),
+        ("alpha", None, "без кінця"),
     ],
 )
 def test_start_series(bot, args, parts, label):
     send, store, _, _ = bot
     store.start.return_value = series(parts)
     send(f"/series_start@my_bot {args}").assert_called_once_with(
-        CHAT, f"Series started: alpha, {label}"
+        CHAT, f"Серію почато: alpha, {label}"
     )
     store.start.assert_called_once_with("alpha", parts)
 
@@ -140,7 +140,7 @@ def test_series_github_error(bot):
     send, store, metadata, _ = bot
     metadata["status"] = 503
     send("/series_start alpha").assert_called_once_with(
-        CHAT, "GitHub check failed, series not started."
+        CHAT, "Перевірка GitHub не вдалася, серію не почато."
     )
     store.start.assert_not_called()
 
@@ -168,7 +168,7 @@ def test_stop_series(bot, active):
     store.stop.return_value = series(3) if active else None
     send("/series_stop@my_bot").assert_called_once_with(
         CHAT,
-        "Series about alpha stopped after part 2." if active else "No active series.",
+        "Серію про alpha зупинено після частини 2." if active else "Активної серії немає.",
     )
     factory.assert_not_called()
 
@@ -177,7 +177,7 @@ def test_series_storage_error_replied_to(bot):
     send, store, _, _ = bot
     store.stop.side_effect = Error("private detail")
     send("/series_stop").assert_called_once_with(
-        CHAT, "Series storage operation failed."
+        CHAT, "Не вдалося зберегти серію."
     )
 
 
@@ -196,13 +196,13 @@ def test_active_series_shows_queue(bot):
     store.get_active.return_value = series(5)
     store.get_queued.return_value = queued(None)
     send("/series").assert_called_once_with(
-        CHAT, "Active series: alpha, next part 3/5\nQueued next: alpha, open-ended"
+        CHAT, "Активна серія: alpha, наступна частина 3/5\nQueued next: alpha, без кінця"
     )
 
 
 @pytest.mark.parametrize(
     ("args", "parts", "label"),
-    [("alpha 5", 5, "5 parts"), ("alpha", None, "open-ended")],
+    [("alpha 5", 5, "частин: 5"), ("alpha", None, "без кінця")],
 )
 def test_queue_series(bot, args, parts, label):
     send, store, _, _ = bot
@@ -210,7 +210,7 @@ def test_queue_series(bot, args, parts, label):
     store.queue.return_value = queued(parts)
     send(f"/series_next@my_bot {args}").assert_called_once_with(
         CHAT,
-        f"Series queued: alpha, {label}. It starts when the active series ends.",
+        f"Серію поставлено в чергу: alpha, {label}. Почнеться, коли скінчиться активна.",
     )
     store.queue.assert_called_once_with("alpha", parts)
     store.start.assert_not_called()
@@ -240,7 +240,7 @@ def test_series_next_without_active(bot, concurrent):
         store.get_active.return_value = series(5)
         store.queue.side_effect = NoActiveSeries
     send("/series_next alpha").assert_called_once_with(
-        CHAT, "No active series. Start one with /series_start <repo> [parts]."
+        CHAT, "Активної серії немає. Почни через /series_start <repo> [частин]."
     )
     assert factory.called is concurrent
 
@@ -256,7 +256,7 @@ def test_series_next_already_queued(bot, concurrent):
         store.get_queued.return_value = queued(5)
     send("/series_next alpha").assert_called_once_with(
         CHAT,
-        "A series about alpha is already queued. Cancel it with /series_next_cancel.",
+        "Серія про alpha вже в черзі. Скасуй її через /series_next_cancel.",
     )
     assert factory.called is concurrent
 
@@ -267,7 +267,7 @@ def test_cancel_queued_series(bot, present):
     store.cancel_queued.return_value = queued(5) if present else None
     send("/series_next_cancel").assert_called_once_with(
         CHAT,
-        "Queued series about alpha cancelled." if present else "No queued series.",
+        "Серію в черзі про alpha скасовано." if present else "Серії в черзі немає.",
     )
     factory.assert_not_called()
 
@@ -275,7 +275,7 @@ def test_cancel_queued_series(bot, present):
 def test_cancel_queued_series_rejects_args(bot):
     send, store, _, _ = bot
     send("/series_next_cancel now").assert_called_once_with(
-        CHAT, "Usage: /series_next_cancel"
+        CHAT, "Як: /series_next_cancel"
     )
     store.cancel_queued.assert_not_called()
 
@@ -287,5 +287,5 @@ def test_stop_starts_queued_series(bot):
         uuid4(), "beta", 1, 5, date(2026, 11, 21), "active"
     )
     send("/series_stop").assert_called_once_with(
-        CHAT, "Series about alpha stopped after part 2.\nNext series started: beta."
+        CHAT, "Серію про alpha зупинено після частини 2.\nNext series started: beta."
     )

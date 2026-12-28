@@ -638,18 +638,18 @@ def test_tiktok_workflow_reports_caption_from_own_and_factory_adapters(
             if caption
             else AI_VIDEO_CAPTION_LABEL
         )
-    heading = "tiktok: in your TikTok inbox, finish in the TikTok app."
-    result = f"Caption to copy:\n{caption}" if caption else "No caption."
+    heading = "tiktok: відео у вхідних TikTok, доклади його в застосунку TikTok."
+    result = f"Підпис, щоб скопіювати:\n{caption}" if caption else "Без підпису."
     if len(caption) > 2200:
         result += f"\nCaption is {len(caption)} chars, TikTok allows 2200."
     telegram.send_message.assert_called_once_with(
         1,
-        f"{heading}\n{result}\n\nPosted it from your TikTok inbox?",
+        f"{heading}\n{result}\n\nВиклав його зі вхідних TikTok?",
         {
             "inline_keyboard": [
                 [
-                    {"text": "Open TikTok", "url": "https://www.tiktok.com/"},
-                    {"text": "Done", "callback_data": ANY},
+                    {"text": "Відкрити TikTok", "url": "https://www.tiktok.com/"},
+                    {"text": "Готово", "callback_data": ANY},
                 ]
             ]
         },

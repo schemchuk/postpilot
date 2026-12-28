@@ -225,17 +225,17 @@ def test_cursor_advance_idempotency_silent_reactions_and_html(poll):
     api.send_message.assert_called_once_with(
         42,
         "&lt;Actor&gt; · linkedin\n\n<i>&lt;comment&gt;</i>\n\n<code>&lt;draft&gt;</code>"
-        "\n\nYour own text as a reply to this message replaces the draft."
+        "\n\nТвій власний текст відповіддю на це повідомлення замінить чернетку."
         "\n\nPosted this draft on LinkedIn yourself, or want another variant?",
         {
             "inline_keyboard": [
                 [
-                    {"text": "Open post", "url": COMMENT.post_url},
+                    {"text": "Відкрити допис", "url": COMMENT.post_url},
                     {
-                        "text": "Another variant",
+                        "text": "Інший варіант",
                         "callback_data": f"eng:redraft:{comment.id}",
                     },
-                    {"text": "Done", "callback_data": f"ack:{comment.id}"},
+                    {"text": "Готово", "callback_data": f"ack:{comment.id}"},
                 ]
             ]
         },
@@ -320,8 +320,8 @@ def test_unsafe_post_url_has_no_button(poll, url):
     comment = next(iter(store.events.values()))
     _, keyboard = job.comment_message(replace(comment, post_url=url))
     assert [button["text"] for button in keyboard["inline_keyboard"][0]] == [
-        "Another variant",
-        "Done",
+        "Інший варіант",
+        "Готово",
     ]
 
 
@@ -404,7 +404,7 @@ def test_new_threads_reply_is_drafted_and_notified_once(threads_poll):
     text, keyboard = job.comment_message(event)
     assert "<code>&lt;draft&gt;</code>" in text
     assert keyboard["inline_keyboard"][0][0] == {
-        "text": "Open post",
+        "text": "Відкрити допис",
         "url": reply.permalink,
     }
     run()
@@ -484,7 +484,7 @@ def test_threads_post_url_has_button(threads_poll, host):
     (event,) = store.events.values()
     url = f"https://{host}/@reader/post/reply"
     _, keyboard = job.comment_message(replace(event, post_url=url))
-    assert keyboard["inline_keyboard"][0][0] == {"text": "Open post", "url": url}
+    assert keyboard["inline_keyboard"][0][0] == {"text": "Відкрити допис", "url": url}
 
 
 def test_draft_sends_only_untrusted_comment():

@@ -121,7 +121,7 @@ def test_check_tokens_deduplicates_daily_alert_and_renewal(
     tasks.check_tokens(settings, None)
     assert api.send_message.call_count == 2
     assert "token missing" in api.send_message.call_args_list[0].args[1]
-    assert "Renew LinkedIn token" in api.send_message.call_args_list[1].args[1]
+    assert "Оновити токен LinkedIn" in api.send_message.call_args_list[1].args[1]
     now += timedelta(days=1)
     tasks.check_tokens(settings, None)
     assert api.send_message.call_count == 4
@@ -286,7 +286,7 @@ def test_poll_only_creates_translation_client_with_key(
         client.assert_not_called()
         repo.create_inbox_item.assert_not_called()
         api.send_message.assert_called_once_with(
-            settings.telegram_chat_id, "Translation is not configured."
+            settings.telegram_chat_id, "Переклад не налаштовано."
         )
     else:
         client.assert_called_once_with(key)
@@ -668,7 +668,7 @@ def test_poll_advice_after_approval_and_publish(
         assert not model_calls
         api.send_document.assert_not_called()
         expected = (
-            "No profile stored. Send /profile <text> first."
+            "No profile stored. Send /profile <текст> first."
             if mode == "missing"
             else "Profile advice requires an AI key."
         )
@@ -745,14 +745,14 @@ def test_publish_failure_notification(telegram_error, caplog):
         tasks._publish_items(publisher, [item_id, item_id], notifier=notifier)
     expected = call(
         123,
-        f"Publishing failed · {str(item_id)[:8]} · telegram\n"
+        f"Публікація не вдалася · {str(item_id)[:8]} · telegram\n"
         f"linkedin: <error>{'x' * 293}\nthreads: unavailable\n\n"
-        "Retry the failed channels, or skip them?",
+        "Повторити канали, що не вийшли, чи пропустити?",
         {
             "inline_keyboard": [
                 [
-                    {"text": "Retry", "callback_data": f"retry:{item_id}"},
-                    {"text": "Skip", "callback_data": f"skipfail:{item_id}"},
+                    {"text": "Повторити", "callback_data": f"retry:{item_id}"},
+                    {"text": "Пропустити", "callback_data": f"skipfail:{item_id}"},
                 ]
             ]
         },
@@ -833,7 +833,7 @@ def test_poll_processes_failed_retry_and_next_update(
     def publish(id):
         repo.resolve_failed_item.assert_called_once_with(id, ItemState.PUBLISHING, 11)
         api.send_message.assert_called_once_with(
-            settings.telegram_chat_id, "Retrying", reply_to_message_id=11
+            settings.telegram_chat_id, "Повторюю", reply_to_message_id=11
         )
         return report
 
@@ -846,7 +846,7 @@ def test_poll_processes_failed_retry_and_next_update(
     repo.resolve_failed_item.assert_called_with(next_item_id, ItemState.SKIPPED, 12)
     api.answer_callback_query.assert_not_called()
     api.send_message.assert_called_with(
-        settings.telegram_chat_id, "Skipped", reply_to_message_id=12
+        settings.telegram_chat_id, "Пропущено", reply_to_message_id=12
     )
     text_publisher.assert_called_once()
     publisher.publish_item.assert_called_once_with(item_id)
@@ -864,7 +864,7 @@ def test_poll_processes_failed_retry_and_next_update(
             api.send_message.call_args_list[1]
             .args[1]
             .endswith(
-                "\nlinkedin: rejected\n\nRetry the failed channels, or skip them?"
+                "\nlinkedin: rejected\n\nПовторити канали, що не вийшли, чи пропустити?"
             )
         )
 

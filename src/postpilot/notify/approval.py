@@ -256,7 +256,7 @@ class ApprovalHandler:
             else:
                 reply = "Активної серії немає."
                 if posted := sorted(store.posted_repos()):
-                    reply += f"\nPosted repos: {', '.join(posted)}."
+                    reply += f"\nВже були: {', '.join(posted)}."
                 reply += "\nStart one with /series_start <repo> [parts]."
         except GitHubError:
             reply = "Перевірка GitHub не вдалася, серію не почато."
@@ -317,10 +317,7 @@ class ApprovalHandler:
         except QueuedSeriesExists:
             waiting = store.get_queued()
             name = waiting.repo if waiting else args[0]
-            return (
-                f"Серія про {name} вже в черзі. "
-                "Скасуй її через /series_next_cancel."
-            )
+            return f"Серія про {name} вже в черзі. Скасуй її через /series_next_cancel."
         return f"Серію почато: {started.repo}, {_parts_label(parts)}"
 
     def _handle_profile_command(self, chat_id: int, command: str, text: str) -> None:
@@ -579,7 +576,9 @@ class ApprovalHandler:
             if type(chat_id) is not int or type(message_id) is not int:
                 return
             if action == "retry" and self.on_retry is None:
-                send_callback_result(self.api, chat_id, message_id, "Повтор недоступний")
+                send_callback_result(
+                    self.api, chat_id, message_id, "Повтор недоступний"
+                )
                 return
             state, label = _FAILURE_ACTIONS[action]
             try:
@@ -630,9 +629,7 @@ class ApprovalHandler:
                     return
                 linkedin = store.toggle_linkedin(item_id)
                 if linkedin is None:
-                    send_callback_result(
-                        self.api, chat_id, message_id, "Вже оброблено"
-                    )
+                    send_callback_result(self.api, chat_id, message_id, "Вже оброблено")
                 else:
                     _reply(
                         self.api.edit_message_reply_markup,
@@ -675,9 +672,7 @@ class ApprovalHandler:
         if action == "regen" and (
             item.source in {"telegram", "own_video"} or self.on_regenerate is None
         ):
-            send_callback_result(
-                self.api, chat_id, message_id, "Переписати не можна"
-            )
+            send_callback_result(self.api, chat_id, message_id, "Переписати не можна")
             return
 
         if action == "edit":
@@ -934,7 +929,9 @@ class ApprovalHandler:
     def _redraft(self, id: UUID, chat_id: int, message_id: int) -> None:
         store, drafter = self.engagement, self.drafter
         if store is None:
-            send_callback_result(self.api, chat_id, message_id, "Інший варіант недоступний")
+            send_callback_result(
+                self.api, chat_id, message_id, "Інший варіант недоступний"
+            )
             return
         try:
             comment = store.get(id)
@@ -948,20 +945,28 @@ class ApprovalHandler:
             send_callback_result(self.api, chat_id, message_id, "Коментар недоступний")
             return
         if comment.reply_status in ("SENT", "SENDING"):
-            send_callback_result(self.api, chat_id, message_id, "Відповідь уже надіслано")
+            send_callback_result(
+                self.api, chat_id, message_id, "Відповідь уже надіслано"
+            )
             return
         if drafter is None or not comment.text:
-            send_callback_result(self.api, chat_id, message_id, "Інший варіант недоступний")
+            send_callback_result(
+                self.api, chat_id, message_id, "Інший варіант недоступний"
+            )
             return
         try:
             draft = drafter.redraft(comment.text, comment.reply_draft or "")
         except AIError:
             draft = None
         if not draft:
-            send_callback_result(self.api, chat_id, message_id, "Інший варіант недоступний")
+            send_callback_result(
+                self.api, chat_id, message_id, "Інший варіант недоступний"
+            )
             return
         if not self._save_engagement_draft(store, comment, draft, chat_id):
-            send_callback_result(self.api, chat_id, message_id, "Відповідь уже надіслано")
+            send_callback_result(
+                self.api, chat_id, message_id, "Відповідь уже надіслано"
+            )
 
     def _edit_engagement_reply(self, chat_id: int, message_id: int, text: str) -> bool:
         store = self.engagement
@@ -1003,7 +1008,9 @@ class ApprovalHandler:
             return False
         text, keyboard = comment_message(comment)
         if comment.reply_status == "SENT":
-            text += f"\n\nНадіслано: {escape(sent_link)}" if sent_link else "\n\nНадіслано"
+            text += (
+                f"\n\nНадіслано: {escape(sent_link)}" if sent_link else "\n\nНадіслано"
+            )
         return _reply(
             self.api.edit_message_text,
             chat_id,

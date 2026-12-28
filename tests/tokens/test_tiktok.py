@@ -170,7 +170,7 @@ def test_renewal_state_and_exchange():
         )
         assert handler.handle_message(1, 2, "/renew tiktok")
         button = api.send_message.call_args.args[2]["inline_keyboard"][0][0]
-        assert button["text"] == "Renew TikTok token"
+        assert button["text"] == "Оновити токен TikTok"
         url = urlsplit(button["url"])
         assert (url.scheme, url.netloc, url.path) == (
             "https",
@@ -190,7 +190,7 @@ def test_renewal_state_and_exchange():
         foreign = make_state(key, "threads", NOW, store=nonces)
         for invalid in (foreign, state.replace("tiktok.", "threads.", 1)):
             assert handler.handle_message(1, 2, f"/renew mock-code {invalid}")
-            assert "renewal failed" in api.send_message.call_args.args[1]
+            assert "не оновився" in api.send_message.call_args.args[1]
         assert not requests
         store.save.assert_not_called()
 
@@ -198,10 +198,10 @@ def test_renewal_state_and_exchange():
         assert handler.handle_message(1, 2, command)
         assert (
             api.send_message.call_args.args[1]
-            == "TikTok token renewed until 2027-11-26"
+            == "Токен TikTok оновлено до 2027-11-26"
         )
         assert handler.handle_message(1, 2, command)
-        assert "renewal failed" in api.send_message.call_args.args[1]
+        assert "не оновився" in api.send_message.call_args.args[1]
     assert len(requests) == 1
     resumed.assert_called_once_with("tiktok")
     store.save.assert_called_once_with("tiktok", "", EXPIRES, ROTATED)

@@ -21,6 +21,7 @@ from psycopg import Connection
 from psycopg.rows import TupleRow
 
 from postpilot.notify.ask import ask
+from postpilot.notify.words import WEEKDAYS
 from postpilot.projects import Projects
 
 type Kind = Literal["p", "e", "r"]
@@ -34,7 +35,6 @@ REJECT_PREFIX = "lsx"
 ALL_ACTION = "lstall"
 NOTHING_WAITS = "Нічого не чекає на твоє схвалення."
 RESENT = "Цей перегляд надіслано знову нижче: користуйся списком там"
-_WEEKDAYS = ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд")
 
 # The approval state of each kind of release and the column that holds its preview.
 _TABLES: dict[Kind, tuple[str, str]] = {
@@ -140,7 +140,7 @@ def list_pending(
 
 def _when(moment: datetime) -> str:
     local = moment.astimezone(KYIV)
-    return f"{_WEEKDAYS[local.weekday()]} {local:%d.%m %H:%M} за Києвом"
+    return f"{WEEKDAYS[local.weekday()]} {local:%d.%m %H:%M} за Києвом"
 
 
 def button_label(release: PendingRelease) -> str:

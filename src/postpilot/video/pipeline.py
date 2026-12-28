@@ -29,9 +29,7 @@ def render_one(
         stuck = store.rendering_ids()
         if stuck:
             ids = ", ".join(map(str, stuck[:5]))
-            notifier.send_alert(
-                f"{len(stuck)} video render(s) stuck in RENDERING: {ids}"
-            )
+            notifier.send_alert(f"Відео застрягли в RENDERING ({len(stuck)}): {ids}")
 
         variant = repo.next_video_variant(retry=retry)
         if variant is None:
@@ -39,10 +37,12 @@ def render_one(
         try:
             budget = check_budget(store, heygen, clock(), cap, min_balance)
         except HeyGenError:
-            notifier.send_alert("Video rendering blocked: HeyGen wallet check failed.")
+            notifier.send_alert(
+                "Відео не робиться: перевірка гаманця HeyGen не вдалася."
+            )
             return
         if not budget.allowed:
-            notifier.send_alert(f"Video rendering blocked: {budget.reason}.")
+            notifier.send_alert(f"Відео не робиться: {budget.reason}.")
             return
 
         render_id = store.claim(variant.item_id, variant.lang, retry=retry)
@@ -75,4 +75,4 @@ def render_one(
                 else:
                     store.mark_failed(render_id)
             finally:
-                notifier.send_alert(f"Video render {render_id} failed during {stage}.")
+                notifier.send_alert(f"Відео {render_id} не вдалося на кроці {stage}.")

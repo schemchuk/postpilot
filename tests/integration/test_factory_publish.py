@@ -385,8 +385,8 @@ def test_factory_asset_failure_sends_retry_skip(repo, conn, job, failure, reason
     assert reason in notice[1]
     assert notice[2]["inline_keyboard"] == [
         [
-            {"text": "Retry", "callback_data": f"retry:{item_id}"},
-            {"text": "Skip", "callback_data": f"skipfail:{item_id}"},
+            {"text": "Повторити", "callback_data": f"retry:{item_id}"},
+            {"text": "Пропустити", "callback_data": f"skipfail:{item_id}"},
         ]
     ]
     job.run()

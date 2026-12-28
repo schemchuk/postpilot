@@ -107,7 +107,7 @@ def test_lists_only_waiting_releases_oldest_first_and_takes_over_previews(conn):
     assert items.resolve_preview(late, 99, 11, True)
     assert edits.resolve_preview(edit_uuid, 99, 11, True)
     assert replies.resolve_preview(reply_uuid, 99, 11, True)
-    # Approved since: no longer resent, no longer listed.
+    # Схвалено since: no longer resent, no longer listed.
     assert not pending.resent(conn, "p", late, 10)
     assert [r.tag for r in pending.list_pending(conn, PROJECTS)] == ["reel/ep001"]
 
@@ -125,8 +125,8 @@ def test_a_tiktok_release_without_privacy_keeps_its_preview(conn):
     assert markup == {
         "inline_keyboard": [
             [
-                {"text": "Approve reel/ep011", "callback_data": f"lstp:{other}"},
-                {"text": "Reject", "callback_data": f"lsxp:{other}"},
+                {"text": "Схвалити reel/ep011", "callback_data": f"lstp:{other}"},
+                {"text": "Відхилити", "callback_data": f"lsxp:{other}"},
             ]
         ]
     }

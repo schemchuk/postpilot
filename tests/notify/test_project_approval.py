@@ -45,9 +45,9 @@ def test_project_callback_checks_owner_chat_and_preview_revision(action, approve
         (item_id, message, owner, approve) for message in (9, 10, 10)
     ]
     assert [call.args[1] for call in api.send_message.call_args_list] == [
-        "Already handled",
-        "Project approved" if approve else "Project rejected",
-        "Already handled",
+        "Вже оброблено",
+        "Випуск схвалено" if approve else "Випуск відхилено",
+        "Вже оброблено",
     ]
     api.edit_message_reply_markup.assert_called_once_with(
         owner, 10, {"inline_keyboard": []}
@@ -88,8 +88,8 @@ def test_edit_callback_checks_owner_chat_and_preview(monkeypatch, action, approv
         (edit_uuid, 10, owner, approve)
     ] * 2
     assert [call.args[1] for call in api.send_message.call_args_list] == [
-        "Edit approved" if approve else "Edit rejected",
-        "Already handled",
+        "Правку схвалено" if approve else "Правку відхилено",
+        "Вже оброблено",
     ]
     api.edit_message_reply_markup.assert_called_once_with(
         owner, 10, {"inline_keyboard": []}
@@ -131,8 +131,8 @@ def test_edit_failure_callback_checks_owner_chat_and_message(
         (edit_uuid, 12, retry)
     ] * 2
     assert [call.args[1] for call in api.send_message.call_args_list] == [
-        "Retry queued" if retry else "Skipped",
-        "Already handled",
+        "Повтор поставлено в чергу" if retry else "Пропущено",
+        "Вже оброблено",
     ]
     api.edit_message_reply_markup.assert_called_once_with(
         owner, 12, {"inline_keyboard": []}
@@ -150,8 +150,8 @@ def test_edit_result_notice_puts_retry_and_skip_on_the_last_part():
     assert last.args[2] == {
         "inline_keyboard": [
             [
-                {"text": "Retry", "callback_data": f"eretry:{edit_uuid}"},
-                {"text": "Skip", "callback_data": f"eskip:{edit_uuid}"},
+                {"text": "Повторити", "callback_data": f"eretry:{edit_uuid}"},
+                {"text": "Пропустити", "callback_data": f"eskip:{edit_uuid}"},
             ]
         ]
     }
@@ -196,8 +196,8 @@ def test_reply_callback_checks_owner_chat_and_preview(monkeypatch, action, appro
         (reply_uuid, 10, owner, approve)
     ] * 2
     assert [call.args[1] for call in api.send_message.call_args_list] == [
-        "Reply approved" if approve else "Reply rejected",
-        "Already handled",
+        "Відповідь схвалено" if approve else "Відповідь відхилено",
+        "Вже оброблено",
     ]
     api.edit_message_reply_markup.assert_called_once_with(
         owner, 10, {"inline_keyboard": []}
@@ -207,9 +207,9 @@ def test_reply_callback_checks_owner_chat_and_preview(monkeypatch, action, appro
 @pytest.mark.parametrize(
     ("action", "method", "args", "label"),
     [
-        ("rretry", "resolve_failed", (True,), "Retry queued"),
-        ("rskip", "resolve_failed", (False,), "Skipped"),
-        ("rdelete", "request_delete", (), "Delete queued for the next run"),
+        ("rretry", "resolve_failed", (True,), "Повтор поставлено в чергу"),
+        ("rskip", "resolve_failed", (False,), "Пропущено"),
+        ("rdelete", "request_delete", (), "Видалю під час наступного запуску"),
     ],
 )
 def test_reply_result_callbacks(monkeypatch, action, method, args, label):
@@ -245,7 +245,7 @@ def test_reply_result_callbacks(monkeypatch, action, method, args, label):
     ] * 2
     assert [c.args[1] for c in api.send_message.call_args_list] == [
         label,
-        "Already handled",
+        "Вже оброблено",
     ]
     api.edit_message_reply_markup.assert_called_once_with(
         owner, 10, {"inline_keyboard": []}

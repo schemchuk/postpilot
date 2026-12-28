@@ -75,7 +75,7 @@ def test_check_tokens_deduplicates_prompts_in_postgres(
     tasks.check_tokens(settings, conn)
     assert api.send_message.call_count == 2
     assert "token missing" in api.send_message.call_args_list[0].args[1]
-    assert "Renew LinkedIn token" in api.send_message.call_args_list[1].args[1]
+    assert "Оновити токен LinkedIn" in api.send_message.call_args_list[1].args[1]
 
 
 def test_renew_releases_held_item(

@@ -38,18 +38,18 @@ def test_render_lists_each_release_with_its_button_and_asks():
     ]
     text, markup = pending.render(releases)
     lines = text.splitlines()
-    assert lines[0] == "Waiting for your approval: 3"
+    assert lines[0] == "Чекають на твоє схвалення: 3"
     assert lines[1] == (
-        "1. history-en reel/ep001 · The salt road · Sat 19.12 10:00 Kyiv · "
+        "1. history-en reel/ep001 · The salt road · Сб 19.12 10:00 за Києвом · "
         "youtube-hearsay, tiktok-hearsay"
     )
-    assert lines[-1] == "Approve or reject?" and asks_clearly(text, markup)
+    assert lines[-1] == "Схвалити чи відхилити?" and asks_clearly(text, markup)
     rows = markup["inline_keyboard"]
     assert [[button["text"] for button in row] for row in rows] == [
-        ["Approve reel/ep001", "Reject"],
-        ["Approve edit/ep001-1", "Reject"],
-        ["Approve reply/ep001-c1", "Reject"],
-        ["Approve all 3"],
+        ["Схвалити reel/ep001", "Відхилити"],
+        ["Схвалити edit/ep001-1", "Відхилити"],
+        ["Схвалити reply/ep001-c1", "Відхилити"],
+        ["Схвалити всі 3"],
     ]
     assert [[button["callback_data"] for button in row] for row in rows[:3]] == [
         [f"lst{r.kind}:{r.uuid}", f"lsx{r.kind}:{r.uuid}"] for r in releases
@@ -71,7 +71,7 @@ def test_render_one_release_has_no_approve_all_and_empty_says_so():
 def test_render_caps_a_long_list():
     text, markup = pending.render([release(tag=f"reel/{n}") for n in range(35)])
     assert len(markup["inline_keyboard"]) == pending.MAX_LISTED + 1
-    assert "…and 15 more" in text
+    assert "…і ще 15" in text
     assert len(text) < 4096
 
 
@@ -125,7 +125,7 @@ def test_pending_command_sends_the_list_and_takes_over_the_previews(monkeypatch)
         {"message": {"from": {"id": OWNER}, "chat": {"id": OWNER}, "text": "/pending"}}
     )
     chat, text, markup = api.send_message.call_args.args
-    assert chat == OWNER and text.startswith("Waiting for your approval: 2")
+    assert chat == OWNER and text.startswith("Чекають на твоє схвалення: 2")
     assert len(markup["inline_keyboard"]) == 3
     taken.assert_called_once_with(store.conn, waiting, 77)
     assert seen["projects"] is projects
@@ -151,15 +151,15 @@ def test_a_row_approves_its_release_from_the_list_message(stores):
     callback(handler, f"lstp:{waiting[0].uuid}", keyboard)
     items.resolve_preview.assert_called_once_with(waiting[0].uuid, 50, OWNER, True)
     edits.resolve_preview.assert_not_called()
-    api.answer_callback_query.assert_called_once_with("callback", "Approved reel/ep001")
+    api.answer_callback_query.assert_called_once_with("callback", "Схвалено reel/ep001")
     chat, message, left = api.edit_message_reply_markup.call_args.args
     assert (chat, message) == (OWNER, 50)
     assert [row[0]["text"] for row in left["inline_keyboard"]] == [
-        "Approve edit/ep001-1",
-        "Approve reply/x",
-        "Approve all 2",
+        "Схвалити edit/ep001-1",
+        "Схвалити reply/x",
+        "Схвалити всі 2",
     ]
-    assert left["inline_keyboard"][0][1]["text"] == "Reject"
+    assert left["inline_keyboard"][0][1]["text"] == "Відхилити"
     api.send_message.assert_not_called()
 
 
@@ -172,10 +172,10 @@ def test_reject_on_a_row_rejects_only_that_release(stores):
     handler = ApprovalHandler(Mock(), api, OWNER, project_store=Mock())
     callback(handler, f"lsxr:{waiting[1].uuid}", keyboard)
     replies.resolve_preview.assert_called_once_with(waiting[1].uuid, 50, OWNER, False)
-    api.answer_callback_query.assert_called_once_with("callback", "Rejected reply/x")
+    api.answer_callback_query.assert_called_once_with("callback", "Відхилено reply/x")
     left = api.edit_message_reply_markup.call_args.args[2]["inline_keyboard"]
     assert [[b["text"] for b in row] for row in left] == [
-        ["Approve reel/ep001", "Reject"]
+        ["Схвалити reel/ep001", "Відхилити"]
     ]
 
 
@@ -188,10 +188,10 @@ def test_a_row_changed_since_the_list_is_refused_and_dropped(stores):
     handler = ApprovalHandler(Mock(), api, OWNER, project_store=Mock())
     callback(handler, f"lste:{waiting[0].uuid}", keyboard)
     api.answer_callback_query.assert_called_once_with(
-        "callback", "edit/ep001-1: handled or changed since this list"
+        "callback", "edit/ep001-1: вже оброблено або змінено після цього списку"
     )
     left = api.edit_message_reply_markup.call_args.args[2]["inline_keyboard"]
-    assert [row[0]["text"] for row in left] == ["Approve reel/ep001"]
+    assert [row[0]["text"] for row in left] == ["Схвалити reel/ep001"]
 
 
 def test_approve_all_approves_exactly_the_listed_and_names_the_skipped(stores):
@@ -209,7 +209,7 @@ def test_approve_all_approves_exactly_the_listed_and_names_the_skipped(stores):
     edits.resolve_preview.assert_called_once_with(waiting[1].uuid, 50, OWNER, True)
     replies.resolve_preview.assert_called_once_with(waiting[2].uuid, 50, OWNER, True)
     assert api.send_message.call_args.args[1] == (
-        "Approved 1: edit/b\nSkipped, handled or changed since this list: reply/c"
+        "Схвалено 1: edit/b\nПропущено, вже оброблені або змінені після цього списку: reply/c"
     )
     api.edit_message_reply_markup.assert_called_once_with(
         OWNER, 50, {"inline_keyboard": []}
