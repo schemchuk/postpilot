@@ -255,8 +255,14 @@ def test_due_factory_reels_preserve_text_and_skip_threads(repo, conn, job, ai, t
     )
     assert job.downloads == job.release_reads == 1
     job.fit.assert_called_once_with(VIDEO, scale=False)
-    assert len(job.notices) == len(expected)
-    assert all(": published https://" in args[1] for args in job.notices)
+    # T47: one Ukrainian summary for the due release, none for the others.
+    assert len(job.notices) == 1
+    summary = job.notices[0][1].splitlines()
+    assert len(summary) == 1 + len(expected)
+    assert summary[0].startswith("«")
+    assert all(line.startswith("✅ ") for line in summary[1:])
+    job.run()
+    assert len(job.notices) == 1
     job.ai.assert_not_called()
 
 
@@ -436,6 +442,13 @@ def test_partial_publish_can_retry_in_reels_job(repo, conn, job, monkeypatch):
     }
     assert all(len(posts) == 1 for posts in job.posts.values())
     assert job.downloads == 2
+    # T47: a summary after the partial run names the failed channel; the retry that
+    # brings Instagram out sends a new one, and a later run sends nothing.
+    summaries = [args[1] for args in job.notices if args[1].startswith("«")]
+    assert len(summaries) == 2
+    assert "❌ Instagram" in summaries[0]
+    assert "✅ Instagram: https://www.instagram.com/reel/test" in summaries[1]
+    assert "❌" not in summaries[1]
     job.ai.assert_not_called()
 
 

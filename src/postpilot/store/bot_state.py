@@ -169,6 +169,17 @@ class BotState:
             if result.rowcount:
                 send()
 
+    def send_once(self, key: str, send: Callable[[], None]) -> None:
+        """Send at most once per key; a failed send rolls back and is tried again."""
+        with self.conn.transaction():
+            result = self.conn.execute(
+                "INSERT INTO bot_state (key, value) VALUES (%s, 'sent')"
+                " ON CONFLICT (key) DO NOTHING",
+                (key,),
+            )
+            if result.rowcount:
+                send()
+
     def save_oauth_nonce(self, nonce: str) -> None:
         with self.conn.transaction():
             self.conn.execute(

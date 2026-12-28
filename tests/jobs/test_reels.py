@@ -604,7 +604,9 @@ def test_tiktok_workflow_reports_caption_from_own_and_factory_adapters(
     client = httpx.Client(transport=httpx.MockTransport(route))
     monkeypatch.setattr(tasks.httpx, "Client", lambda: client)
 
-    def publish(publisher, ids, *, on_result, notifier, on_project_hold=None):
+    def publish(
+        publisher, ids, *, on_result, notifier, on_project_hold=None, on_item_done=None
+    ):
         if source == "project" and not publisher.project_channels:
             return
         if source == "own_video" and not publisher.own_video_channels:

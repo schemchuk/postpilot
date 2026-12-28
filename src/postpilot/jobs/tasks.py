@@ -51,7 +51,7 @@ from postpilot.core.approval import (
     ProjectDisabledError,
 )
 from postpilot.core.limits import LINKEDIN_TEXT_LIMIT
-from postpilot.core.models import Item
+from postpilot.core.models import Item, PublicationStatus
 from postpilot.core.networks import network_of
 from postpilot.core.publisher import ChannelResult, Publisher
 from postpilot.core.repo_safety import check_repo, finalize_links
@@ -73,6 +73,7 @@ from postpilot.notify.approval import ApprovalHandler
 from postpilot.notify.handles import account_label
 from postpilot.notify.poller import drain_inbox
 from postpilot.notify.renewal import RenewalHandler
+from postpilot.notify.summary import Release, all_done, publish_summary
 from postpilot.notify.telegram import Notifier, TelegramApi, TelegramError
 from postpilot.projects import Projects, ProjectsConfigError
 from postpilot.sources.github import (
@@ -284,6 +285,7 @@ def _publish_items(
     on_result: Callable[[UUID, str, ChannelResult], None] | None = None,
     notifier: Notifier | None = None,
     on_project_hold: Callable[[UUID, ProjectApprovalError], None] | None = None,
+    on_item_done: Callable[[UUID], None] | None = None,
 ) -> None:
     failed = False
     for item_id in item_ids:
@@ -308,6 +310,8 @@ def _publish_items(
                 failed |= result.outcome == "failed"
                 if on_result is not None:
                     on_result(item_id, name, result)
+            if on_item_done is not None:
+                on_item_done(item_id)
     if failed:
         raise _ChannelPublishingFailed("Channel publishing failed")
 
@@ -788,7 +792,9 @@ def publish_reels(
             for channel in (*reel_channels, *account_channels)
         }
 
-        def notify_result(item_id: UUID, name: str, result: ChannelResult) -> None:
+        def notify_result(
+            item_id: UUID, name: str, result: ChannelResult, *, links: bool = True
+        ) -> None:
             if result.outcome == "skipped" and result.error is not None:
                 alert(notify, f"{name}: skipped, {result.error}.")
             if result.outcome == "published":
@@ -816,7 +822,7 @@ def publish_reels(
                                     partial(notifier.send_tiktok_draft, **options),
                                     caption,
                                 )
-                        else:
+                        elif links:
                             link = permalinks[name](publication.remote_id)
                             alert(notify, f"{name}: published {link}")
                         break
@@ -918,6 +924,40 @@ def publish_reels(
             )
             permalinks.update({channel.name: channel.permalink for channel in targets})
 
+            def handle(channel: str) -> str | None:
+                account = projects.account(channel)
+                return account.handle if account is not None else None
+
+            def send_summary(item_id: UUID) -> None:
+                # T47: one Ukrainian message once every channel of the release is done.
+                publications = repo.list_publications(item_id)
+                reel = project_items.get_by_item(item_id)
+                published = sum(
+                    row.status == PublicationStatus.PUBLISHED for row in publications
+                )
+                # Nothing out: the failure notice with Retry / Skip says it all.
+                if reel is None or not published or not all_done(publications):
+                    return
+                release = Release(
+                    reel.title_de or reel.title_en or reel.id, reel.project, reel.id
+                )
+                text = publish_summary(
+                    release,
+                    publications,
+                    lambda channel, remote_id: (
+                        permalinks[channel](remote_id) if channel in permalinks else ""
+                    ),
+                    handle,
+                )
+                try:
+                    repo.bot_state.send_once(
+                        # A retry that brings out more channels sends it again.
+                        f"summary:{item_id}:{published}",
+                        partial(notify, text),
+                    )
+                except Exception as error:  # noqa: BLE001 - isolate Telegram failures
+                    logger.warning("Release summary failed (%s)", type(error).__name__)
+
             _publish_items(
                 Publisher(
                     repo,
@@ -933,9 +973,10 @@ def publish_reels(
                     token_guard=lambda provider: bool(read_token(provider)),
                 ),
                 due,
-                on_result=notify_result,
+                on_result=partial(notify_result, links=False),
                 notifier=notifier,
                 on_project_hold=project_hold,
+                on_item_done=send_summary,
             )
         if own_video_failed:
             raise _ChannelPublishingFailed("Channel publishing failed")
