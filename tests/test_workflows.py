@@ -173,6 +173,8 @@ def test_scheduled_workflow(name, cron):
             expected.update({"TIKTOK_MODE", "GITHUB_TOKEN"})
         if name == "poll-telegram":
             expected.add("TIKTOK_MODE")
+        if name in {"check-tokens", "publish-projects"}:
+            expected.update({"BUFFER_API_KEY", "BUFFER_TIKTOK_CHANNELS"})
         if name in {"check-tokens", "poll-telegram", "publish-projects"}:
             expected.update(
                 {
