@@ -69,8 +69,9 @@ outside the allowlist, an unknown name and a channel named twice (also through
 a logical name) reject the release with the reason.
 
 Paused channels are unavailable. LinkedIn UA is paused. Instagram and Facebook
-publish Reels in Ukrainian (see below). YouTube publishes Shorts, or a regular video for `"format": "long"`. TikTok sends a draft to the TikTok
-inbox for manual completion.
+publish Reels in Ukrainian (see below). YouTube publishes Shorts, or a regular video for `"format": "long"`. TikTok publishes
+through Buffer (ADR 031); an account without a Buffer channel gets a draft in its
+TikTok inbox for manual completion.
 
 ## Release assets
 
@@ -155,7 +156,7 @@ any AI label. An oversized description fails that channel. A cover over
 
 - For a reel with `ai: true`, postpilot appends two newlines and
   `KI-generiertes Video / AI-generated video` to the LinkedIn and YouTube
-  captions, the caption supplied for the TikTok draft, and the Threads text,
+  captions, the TikTok caption, and the Threads text,
   including the German caption fallback. The two newlines and label take 43
   characters, leaving 2,157 or 2,957 in `post_de.txt` depending on the reel's
   channels, and 457 for Threads. Instagram and Facebook get two newlines and

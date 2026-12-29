@@ -19,7 +19,7 @@ postpilot is a Python pipeline that turns two kinds of input into approved posts
 | Instagram Reels | HeyGen avatar video, burned-in subtitles | DE |
 | Facebook Reels | Same video, separate credentials | DE |
 | YouTube Shorts | Own videos and factory reels (ADR 026), not HeyGen renders | DE |
-| TikTok | Own videos and factory reels (ADR 026); inbox draft until TikTok's audit | DE |
+| TikTok | Own videos and factory reels (ADR 026); public through Buffer (ADR 031), an inbox draft for an account without a Buffer channel | DE |
 
 Why: a portfolio project for automation roles in Germany (and Ukraine from 2029-01-01) that shows real
 engineering: agents in production, CI/CD, tests, docs and decision records. It replaces

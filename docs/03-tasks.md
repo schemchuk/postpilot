@@ -660,6 +660,20 @@ in `notify/words.py`.
 Accept: unit tests assert the Ukrainian texts; every question still ends with "?" (T42);
 `postpilot set-bot-commands` run once after the merge so the menu is Ukrainian.
 
+**T49** (his word 2026-12-29: videos of both projects land in TikTok drafts and he posts them by hand;
+"подивись рішення хендмейку і давай зробимо в тебе так само"). TikTok videos publish themselves through
+Buffer. Owner: claude-code. Reviewer: none. ADRs: 031 (new), 026 (caption, AI flag, cover, one item per run,
+limits wait), 014 (idempotency), 005 (credential watch), 025 (approval unchanged), 027 (accounts).
+Depends on his free Buffer account with `@volodymyr.shemchuk` and `@plitkivtsi` connected, and its API key.
+Accept: a listed account is posted by Buffer and an unlisted one still gets the inbox draft; the caption
+carries the account's AI label and TikTok's AI flag; a lost answer, a rerun or a crash never posts twice; a
+post Buffer calls failed is sent again only by his Retry; an inbox draft from before the switch is not posted
+again; no "finish it in the app" card and the summary says the video is out, with the link when known;
+`check-tokens` alerts on a dead key or a disconnected account; the privacy page names Buffer. Live: the first
+release after the switch is public on TikTok with its caption and nobody touches the phone.
+Tests: `tests/contract/test_buffer_tiktok.py`, `test_ai_label_invariant.py`, `tests/jobs/test_reels.py`,
+`tests/test_config.py`, `tests/notify/test_summary.py`, `tests/test_workflows.py`.
+
 ## Order
-T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39 -> T40 (asked by the producer) -> T41 -> T42 -> T43 (asked by the producer) -> T44 (found by history-en) -> T45 (found by history-en) -> T46 -> T47 -> T48.
+T01 -> T02 -> T03 -> T04 -> T05 -> T06 -> T07 -> T08 -> T10 -> T11 -> T12 -> T09 -> T13 -> T14 -> T15 -> T16 -> T19 -> T20 -> T17 -> T18a -> T18b -> T18c -> T21a -> T21b -> T21c -> T21d -> T18 -> T22 -> T23a -> T23b -> T24a -> T24b -> T25a -> T25b -> T26a -> T26b -> T26c (due before 2026-12-14) -> T28a -> T28b -> T28c -> T29a -> T29b -> T27a -> T27b -> T27c -> T27d -> T27e1 -> T27f -> T29c1 -> T29c2 -> T30 -> T27e2 -> T31 -> T32a -> T32b -> T32c -> T32d -> T33a -> T33b -> T32b -> T32c -> T32d -> T32e (Volodymyr 2026-11-30: T33 first, then back to T32b) -> T34 -> T35a -> T35b (asked by the producer, its ADR 014) -> T36a -> T36b (asked by the producer, its T27) -> T37 -> T38 (asked by the producer) -> T39 -> T40 (asked by the producer) -> T41 -> T42 -> T43 (asked by the producer) -> T44 (found by history-en) -> T45 (found by history-en) -> T46 -> T47 -> T48 -> T49.
 First useful vertical slice after T11: Telegram text to approval to LinkedIn.
