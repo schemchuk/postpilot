@@ -155,7 +155,15 @@ def test_own_video_without_description_has_no_text_and_no_ai_flag():
     assert buffer.created[0]["metadata"] == {"tiktok": {"isAiGenerated": False}}
 
 
-@pytest.mark.parametrize("link", [None, "https://example.test/7", 7])
+def test_keeps_the_link_buffer_writes_without_www():
+    link = "https://tiktok.com/@plitkivtsi/video/7"
+
+    assert run(Buffer(link=link), Row()) == LINK
+
+
+@pytest.mark.parametrize(
+    "link", [None, "https://example.test/7", "https://tiktok.com.example.test/7", 7]
+)
 def test_sent_without_a_tiktok_link_keeps_the_buffer_id(link):
     assert run(Buffer(link=link), Row()) == "buffer:post1"
 

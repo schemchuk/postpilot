@@ -27,7 +27,8 @@ _WAITING = {"scheduled", "sending"}
 _CREATE_LIFETIME = timedelta(hours=24)
 _SEND_LIFETIME = timedelta(hours=1)
 _CLOCK_MARGIN = timedelta(hours=1)
-_POLLS = 8
+# The first live post took 2 min 14 s to go out.
+_POLLS = 14
 _POLL_INTERVAL = 15
 
 

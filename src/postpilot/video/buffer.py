@@ -15,6 +15,8 @@ _API = "https://api.buffer.com"
 _UPLOADS = "https://uploads.buffer.com/uploads"
 _ID = re.compile(r"[\w-]{1,100}", re.ASCII)
 _CODE = re.compile(r"\w{1,64}", re.ASCII)
+# Buffer writes the link without "www" (seen live 2026-12-29).
+_LINK = re.compile(r"https://(?:www\.)?tiktok\.com/(\S+)")
 _UNCERTAIN_CODES = {"UNEXPECTED", "RATE_LIMIT_EXCEEDED"}
 # A limit clears by itself; the other two may hide a post that was created.
 _UNCERTAIN_RESULTS = {"UnexpectedError", "RestProxyError", "LimitReachedError"}
@@ -170,11 +172,10 @@ class BufferClient:
     def post(self, post_id: str) -> BufferPost:
         data = _record(self._graphql(_POST, {"id": post_id}).get("post"))
         link = data.get("externalLink")
+        match = _LINK.fullmatch(link) if isinstance(link, str) else None
         return BufferPost(
             _code(data.get("status")),
-            link
-            if isinstance(link, str) and link.startswith("https://www.tiktok.com/")
-            else None,
+            f"https://www.tiktok.com/{match[1]}" if match else None,
         )
 
     def _graphql(self, query: str, variables: dict[str, object]) -> dict[str, object]:
