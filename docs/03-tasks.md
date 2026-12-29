@@ -660,11 +660,12 @@ in `notify/words.py`.
 Accept: unit tests assert the Ukrainian texts; every question still ends with "?" (T42);
 `postpilot set-bot-commands` run once after the merge so the menu is Ukrainian.
 
-**T49** (his word 2026-12-29: videos of both projects land in TikTok drafts and he posts them by hand;
+**T49** (his word 2026-12-29: videos of both projects, hivewood and history-en, land in TikTok drafts and he posts them by hand;
 "подивись рішення хендмейку і давай зробимо в тебе так само"). TikTok videos publish themselves through
 Buffer. Owner: claude-code. Reviewer: none. ADRs: 031 (new), 026 (caption, AI flag, cover, one item per run,
 limits wait), 014 (idempotency), 005 (credential watch), 025 (approval unchanged), 027 (accounts).
-Depends on his free Buffer account with `@volodymyr.shemchuk` and `@plitkivtsi` connected, and its API key.
+Depends on his free Buffer account with `@plitkivtsi` (`tiktok-plitkivtsi`) and `@volodymyr.shemchuk`
+(`tiktok-hearsay`) connected, and its API key. `tiktok` (own `/work` videos) is not listed and stays a draft.
 Accept: a listed account is posted by Buffer and an unlisted one still gets the inbox draft; the caption
 carries the account's AI label and TikTok's AI flag; a lost answer, a rerun or a crash never posts twice; a
 post Buffer calls failed is sent again only by his Retry; an inbox draft from before the switch is not posted

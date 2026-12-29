@@ -43,7 +43,7 @@ class BufferSettings:
     """ADR 031: TikTok accounts named here are posted by Buffer, the others stay drafts."""
 
     api_key: str = field(repr=False)
-    # Account channel name (`tiktok`, `tiktok-plitkivtsi`) -> Buffer channel ID.
+    # Account channel name (`tiktok-plitkivtsi`) -> Buffer channel ID.
     tiktok_channels: Mapping[str, str]
 
 
@@ -288,7 +288,7 @@ def _require(values: Mapping[str, str], name: str) -> str:
 
 
 def _buffer_channels(raw: str) -> dict[str, str]:
-    """`tiktok=<id>,tiktok-plitkivtsi=<id>`; two accounts may share a Buffer channel."""
+    """`tiktok-plitkivtsi=<id>,tiktok-hearsay=<id>` -> channel IDs by account."""
     channels = {}
     for entry in filter(None, (part.strip() for part in raw.split(","))):
         match = re.fullmatch(r"(tiktok(?:-[a-z0-9-]+)?)=([A-Za-z0-9_-]{1,100})", entry)

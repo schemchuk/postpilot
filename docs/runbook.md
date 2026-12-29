@@ -455,8 +455,10 @@ account: https://publish.buffer.com. The free plan has 3 channels and 1 API key.
    ```
 
    Compare the name and link with the account before writing
-   `BUFFER_TIKTOK_CHANNELS=tiktok=<id>,tiktok-plitkivtsi=<id>,tiktok-hearsay=<id>` into `.env`.
-   `tiktok` and `tiktok-hearsay` are the same account, so they get the same ID.
+   `BUFFER_TIKTOK_CHANNELS=tiktok-plitkivtsi=<id>,tiktok-hearsay=<id>` into `.env`. `tiktok-plitkivtsi` is
+   `@plitkivtsi` (hivewood), `tiktok-hearsay` is `@volodymyr.shemchuk`, now Hearsay & Stone (history-en). Do
+   not list `tiktok` (his own `/work` videos): it is the same account as `tiktok-hearsay`, and his videos
+   would go public on the history channel.
 4. Copy both to GitHub Secrets (used by `publish-projects` and `check-tokens`):
 
    ```sh

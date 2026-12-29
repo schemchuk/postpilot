@@ -287,8 +287,8 @@ def test_tiktok_mode(monkeypatch, mode):
         ("mock-buffer", "tiktok=a1", {"tiktok": "a1"}),
         (
             "mock-buffer",
-            "tiktok=a1, tiktok-plitkivtsi=b2,tiktok-hearsay=a1",
-            {"tiktok": "a1", "tiktok-plitkivtsi": "b2", "tiktok-hearsay": "a1"},
+            "tiktok-plitkivtsi=b2, tiktok-hearsay=a1",
+            {"tiktok-plitkivtsi": "b2", "tiktok-hearsay": "a1"},
         ),
     ],
 )

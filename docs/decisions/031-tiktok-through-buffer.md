@@ -6,8 +6,8 @@ Amends ADR 026 decision 5 and its amendment 2026-12-21, ADR 027 decision 5 (TikT
 ## Context
 
 TikTok refused our own app (ADR 026 amendment 2026-12-21), so every TikTok video lands in an inbox and
-Volodymyr posts it by hand: two or three times a day over the factory, hivewood and history-en. He
-asked for videos that publish themselves, the way `handmake` does it since 2026-12-29 (its ADR 017).
+Volodymyr posts it by hand: the daily hivewood reel and the history-en Shorts. (The beekeeper factory is
+retired since 2026-12-17.) He asked for videos that publish themselves, the way `handmake` does it since 2026-12-29 (its ADR 017).
 
 ## Options
 
@@ -19,12 +19,15 @@ asked for videos that publish themselves, the way `handmake` does it since 2026-
 ## Decision
 
 1. **Which accounts.** `BUFFER_API_KEY` and `BUFFER_TIKTOK_CHANNELS`
-   (`tiktok=<id>,tiktok-plitkivtsi=<id>,...`). A listed account is posted by Buffer
+   (`tiktok-plitkivtsi=<id>,tiktok-hearsay=<id>`). A listed account is posted by Buffer
    (`BufferTikTokChannel`); an account that is not listed, or a missing secret, means the inbox draft as
-   before. Two accounts may share one Buffer channel: `tiktok` and `tiktok-hearsay` are both
-   `@volodymyr.shemchuk`. The core and the publisher do not change (ADR 002).
+   before. Listed: `tiktok-plitkivtsi` (hivewood, `@plitkivtsi`) and `tiktok-hearsay` (history-en,
+   `@volodymyr.shemchuk`, since 2026-12-18 the brand Hearsay & Stone). **Not listed: `tiktok`**, the channel
+   of his own `/work` videos and of the factory. It is the same TikTok account as `tiktok-hearsay`, so a German
+   video of his would go public on the English history channel; it stays a draft. The core and the
+   publisher do not change (ADR 002).
 2. **Public at once.** `createPost` with `automatic` and `shareNow`. Approval does not change (ADR 025):
-   `auto` projects go out at release time, `tap` projects and own videos after his Approve. The TikTok
+   `auto` projects go out at release time, `tap` projects after his Approve. The TikTok
    privacy row belongs to `TIKTOK_MODE=direct`, which cannot be combined with Buffer.
 3. **Same content rules as ADR 026.** The caption with the account's own AI label line, TikTok's AI flag
    (`isAiGenerated`) from the item, frame 0 as the cover. A caption over 2,200 characters (UTF-16 units,
