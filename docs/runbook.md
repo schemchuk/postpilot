@@ -430,13 +430,15 @@ logged in as `@volodymyr.shemchuk`. Until both tokens exist, history-en items wa
 
 ## TikTok through Buffer (ADR 031)
 
-Videos for the accounts in `BUFFER_TIKTOK_CHANNELS` go public by themselves. Volodymyr's own free Buffer
+Connected 2026-12-29. Videos for the accounts in `BUFFER_TIKTOK_CHANNELS` go public by themselves. Volodymyr's own free Buffer
 account: https://publish.buffer.com. The free plan has 3 channels and 1 API key.
 
 1. Connect an account: https://publish.buffer.com/settings/channels -> TikTok, logged in to TikTok as that
    account. Posting must be automatic, not by reminder.
 2. Key: https://publish.buffer.com/settings/api, all scopes (`assets:write` is needed for uploads), the
    longest expiry. Put it into `.env` as `BUFFER_API_KEY`.
+   Current key: created 2026-12-29 for 1 year, **expires 2027-12-29**. The free plan has one key, so renewing
+   means replacing it: new key into `.env`, then step 4.
 3. Channel IDs (prints no secret):
 
    ```sh
