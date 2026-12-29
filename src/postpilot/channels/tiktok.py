@@ -30,7 +30,7 @@ _HELD_CODES = {
 }
 _UPLOAD_LIFETIME = timedelta(hours=1)
 # T40: an upload TikTok left processing past its lifetime; a Retry uploads afresh.
-_STUCK = "tiktok-upload-stuck"
+UPLOAD_STUCK = "tiktok-upload-stuck"
 _PROCESSING_POLLS = 6
 _PROCESSING_INTERVAL = 10
 _DEFAULT_ACCOUNT = IMPLICIT_ACCOUNTS[1]
@@ -91,7 +91,7 @@ class TikTokChannel:
         except ValueError:
             raise ChannelError("An AI-generated video label is required") from None
         inbox = self.mode == "draft" or (choice is None and reel.inbox_fallback)
-        if ref == _STUCK:
+        if ref == UPLOAD_STUCK:
             ref = None
         try:
             if ref is not None:
@@ -111,7 +111,7 @@ class TikTokChannel:
                 if expired:
                     # T40: 2026-12-15 reel/017 stayed PROCESSING_UPLOAD and was
                     # uploaded again every hour for a day; stop and ask for a Retry.
-                    save_ref(_STUCK)
+                    save_ref(UPLOAD_STUCK)
                     raise ConfirmedPublicationFailure(
                         f"TikTok did not finish the upload within 1 h "
                         f"({status.status}); Retry uploads it again"

@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from postpilot.core.models import Publication, PublicationStatus
+from postpilot.core.tiktok import BUFFER_POST
 
 _NETWORKS = {
     "facebook": "Facebook",
@@ -55,7 +56,9 @@ def publish_summary(
             url = link(row.channel, row.remote_id) if row.remote_id else ""
             if url:
                 lines.append(f"✅ {name}: {url}")
-            elif row.channel.startswith("tiktok"):
+            elif row.channel.startswith("tiktok") and not (
+                row.remote_id or ""
+            ).startswith(BUFFER_POST):
                 lines.append(
                     f"📥 {name}: чернетка у вхідних TikTok, виклади її в застосунку"
                 )

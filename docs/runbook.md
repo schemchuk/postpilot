@@ -428,6 +428,49 @@ picking Hearsay & Stone, then `youtube-import-token --account youtube-hearsay`. 
 `@volodymyr.shemchuk` with its own token: consent as above for the account `tiktok-hearsay`,
 logged in as `@volodymyr.shemchuk`. Until both tokens exist, history-en items wait (held).
 
+## TikTok through Buffer (ADR 031)
+
+Videos for the accounts in `BUFFER_TIKTOK_CHANNELS` go public by themselves. Volodymyr's own free Buffer
+account: https://publish.buffer.com. The free plan has 3 channels and 1 API key.
+
+1. Connect an account: https://publish.buffer.com/settings/channels -> TikTok, logged in to TikTok as that
+   account. Posting must be automatic, not by reminder.
+2. Key: https://publish.buffer.com/settings/api, all scopes (`assets:write` is needed for uploads), the
+   longest expiry. Put it into `.env` as `BUFFER_API_KEY`.
+3. Channel IDs (prints no secret):
+
+   ```sh
+   python3 - <<'PY'
+   import json, urllib.request
+   key = next(l.split("=", 1)[1].strip() for l in open(".env") if l.startswith("BUFFER_API_KEY="))
+   def ask(query):
+       request = urllib.request.Request("https://api.buffer.com", json.dumps({"query": query}).encode(),
+           {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": "postpilot"})
+       return json.load(urllib.request.urlopen(request))["data"]
+   for org in ask("{ account { organizations { id } } }")["account"]["organizations"]:
+       for c in ask('{ channels(input: {organizationId: "%s"}) { id service name externalLink isDisconnected } }'
+                    % org["id"])["channels"]:
+           print(c)
+   PY
+   ```
+
+   Compare the name and link with the account before writing
+   `BUFFER_TIKTOK_CHANNELS=tiktok-plitkivtsi=<id>,tiktok-hearsay=<id>` into `.env`. `tiktok-plitkivtsi` is
+   `@plitkivtsi` (hivewood), `tiktok-hearsay` is `@volodymyr.shemchuk`, now Hearsay & Stone (history-en). Do
+   not list `tiktok` (his own `/work` videos): it is the same account as `tiktok-hearsay`, and his videos
+   would go public on the history channel.
+4. Copy both to GitHub Secrets (used by `publish-projects` and `check-tokens`):
+
+   ```sh
+   for name in BUFFER_API_KEY BUFFER_TIKTOK_CHANNELS; do
+     grep "^${name}=" .env | cut -d= -f2- | tr -d '\n' | gh secret set "$name"
+   done
+   ```
+
+`check-tokens` alerts daily when the key is rejected or an account is disconnected. "Buffer reports the post
+as error": look at TikTok first; Skip if the video is there, Retry if it is not. Back to inbox drafts:
+`gh secret delete BUFFER_API_KEY` while no TikTok publication is in progress.
+
 ## TikTok setup (connector)
 
 Account `@volodymyr.shemchuk` (created 2026-11-26, Google sign-in). Developer app

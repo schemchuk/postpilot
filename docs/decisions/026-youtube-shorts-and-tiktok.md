@@ -156,3 +156,8 @@ stays even with an own domain, and the app is not to be presented as a public se
 `draft` mode for good: uploads land in the TikTok inbox and Volodymyr posts them in the app. `direct`
 mode code stays, unused in production. Resubmit only if Postpilot becomes a service for other people.
 Adding his wife's account is a later, separate question (it would also be draft mode).
+
+## Amendment 2026-12-29: Buffer posts to TikTok (ADR 031)
+
+The accounts listed in `BUFFER_TIKTOK_CHANNELS` are published by Buffer, nobody finishes them in the app.
+`draft` mode stays for every other account and as the way back.

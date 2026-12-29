@@ -15,6 +15,7 @@ from postpilot.channels.base import (
     UncertainPublication,
 )
 from postpilot.config import (
+    BufferSettings,
     FacebookSettings,
     InstagramSettings,
     LinkedInSettings,
@@ -656,6 +657,112 @@ def test_tiktok_workflow_reports_caption_from_own_and_factory_adapters(
             ]
         },
     )
+
+
+@pytest.mark.parametrize("tiktok_app", [False, True])
+def test_accounts_with_a_buffer_channel_are_posted_by_buffer(
+    monkeypatch, settings, tiktok_app
+):
+    from postpilot.projects import Account, Projects
+
+    link = "https://www.tiktok.com/@demo/video/7"
+    settings = replace(
+        settings,
+        buffer=BufferSettings("buffer-key", {"tiktok": "own", "tiktok-one": "one"}),
+        tiktok=TikTokSettings("sandbox", "key", "secret", "callback")
+        if tiktok_app
+        else None,
+    )
+    accounts = (Account("tiktok-one", "tiktok"), Account("tiktok-two", "tiktok"))
+    monkeypatch.setattr(tasks.Projects, "load", lambda: Projects((), accounts))
+    item_id = uuid4()
+    conn = Mock()
+    conn.transaction.side_effect = nullcontext
+    conn.execute.return_value.fetchall.return_value = [(item_id,)]
+    manager = Mock()
+    for name in ("TokenStore", "TokenCipher", "publish_one", "_publish_items"):
+        monkeypatch.setattr(tasks, name, Mock())
+    monkeypatch.setattr(tasks, "TikTokTokenManager", manager)
+    notifier = Mock()
+    monkeypatch.setattr(tasks, "Notifier", Mock(return_value=notifier))
+    publication = SimpleNamespace(channel="tiktok", remote_id=link)
+    monkeypatch.setattr(
+        tasks.ItemRepo, "list_publications", Mock(return_value=[publication])
+    )
+
+    tasks.publish_reels(settings, conn)
+
+    own, project = tasks._publish_items.call_args_list
+    channels = {
+        channel.name: channel._channel
+        for channel in project.args[0].project_channels
+        if channel.name.startswith("tiktok")
+    }
+    assert {name: type(channel) for name, channel in channels.items()} == {
+        "tiktok": tasks.BufferTikTokChannel,
+        "tiktok-one": tasks.BufferTikTokChannel,
+    } | ({"tiktok-two": tasks.TikTokChannel} if tiktok_app else {})
+    assert channels["tiktok"]._channel_id == "own"
+    assert channels["tiktok-one"]._channel_id == "one"
+    assert "tiktok" in {channel.name for channel in own.args[0].own_video_channels}
+    # The Buffer key stands in for the TikTok token, which is never asked for.
+    assert project.args[0].token_guard("buffer")
+    assert project.args[0].project_channels[-2]._read_token("buffer") == "buffer-key"
+    manager.assert_not_called()
+
+    # Out for real: one plain line, no "finish it in the app" card.
+    own.kwargs["on_result"](item_id, "tiktok", tasks.ChannelResult("published"))
+    notifier.send_alert.assert_called_once_with(f"tiktok: опубліковано {link}")
+    publication.remote_id = "buffer:post1"
+    own.kwargs["on_result"](item_id, "tiktok", tasks.ChannelResult("published"))
+    notifier.send_alert.assert_called_with("tiktok: опубліковано")
+    notifier.send_tiktok_draft.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("answer", "alert"),
+    [
+        ({"isDisconnected": False, "isLocked": False}, None),
+        ({"isDisconnected": True, "isLocked": False}, "Buffer втратив доступ"),
+        (401, "Buffer rejected BUFFER_API_KEY"),
+        (503, None),
+    ],
+)
+def test_check_tokens_watches_buffer(monkeypatch, answer, alert):
+    settings = Settings(
+        "db",
+        "bot",
+        1,
+        "key",
+        buffer=BufferSettings("buffer-key", {"tiktok": "one", "tiktok-same": "one"}),
+    )
+    state = Mock()
+    state.send_token_alert_once.side_effect = lambda provider, day, send: send()
+    notifier = Mock()
+    monkeypatch.setattr(tasks, "TokenStore", Mock())
+    monkeypatch.setattr(tasks, "TokenCipher", Mock())
+    monkeypatch.setattr(tasks, "ItemRepo", Mock(return_value=Mock(bot_state=state)))
+    monkeypatch.setattr(tasks, "Notifier", Mock(return_value=notifier))
+    requests = []
+
+    def route(request):
+        requests.append(request)
+        if isinstance(answer, int):
+            return httpx.Response(answer)
+        channel = {"organizationId": "org", "service": "tiktok"} | answer
+        return httpx.Response(200, json={"data": {"channel": channel}})
+
+    client = httpx.Client(transport=httpx.MockTransport(route))
+    monkeypatch.setattr(tasks.httpx, "Client", lambda: client)
+
+    tasks.check_tokens(settings, Mock())
+
+    assert len(requests) == 1  # two accounts on one Buffer channel
+    if alert is None:
+        notifier.send_alert.assert_not_called()
+    else:
+        (message,) = notifier.send_alert.call_args.args
+        assert alert in message
 
 
 def test_project_daily_notices_are_deduplicated_on_berlin_day(monkeypatch, settings):

@@ -18,6 +18,7 @@ from test_youtube_upload import SESSION
 
 from postpilot import channels
 from postpilot.channels.base import ChannelError
+from postpilot.channels.buffer_tiktok import BufferTikTokChannel
 from postpilot.channels.facebook_reels import FacebookReelsChannel
 from postpilot.channels.factory import (
     FactoryAssets,
@@ -110,6 +111,13 @@ DIRECT_ACCOUNT = Payload(
     "/publish/video/init/", "post_info.title", "post_info.is_aigc", "direct-account"
 )
 DRAFT_ACCOUNT = Payload("/sendMessage", "text", target="draft-account")
+# ADR 031: the same account posted by Buffer.
+BUFFER = Payload(
+    "/",
+    "variables.input.text",
+    "variables.input.metadata.tiktok.isAiGenerated",
+    "buffer",
+)
 
 
 @dataclass(frozen=True)
@@ -144,6 +152,8 @@ CASES = (
     Case(TikTokChannel, "own", DIRECT, AI_VIDEO_CAPTION_LABEL),
     Case(TikTokChannel, "reel", DRAFT, AI_VIDEO_CAPTION_LABEL),
     Case(TikTokChannel, "reel", DIRECT, AI_VIDEO_CAPTION_LABEL),
+    Case(BufferTikTokChannel, "own", BUFFER, ACCOUNT_LABEL),
+    Case(BufferTikTokChannel, "reel", BUFFER, ACCOUNT_LABEL),
     Case(OwnVideoReelsChannel, "own", INSTAGRAM, AI_VIDEO_CAPTION_LABEL),
     Case(OwnVideoReelsChannel, "own", FACEBOOK, AI_VIDEO_CAPTION_LABEL),
     Case(OwnVideoReelsChannel, "own", YOUTUBE, AI_VIDEO_CAPTION_LABEL),
@@ -167,6 +177,7 @@ CASES = (
     Case(FactoryReelsChannel, "reel", DIRECT_ACCOUNT, ACCOUNT_LABEL),
     Case(FactoryReelsChannel, "reel", DIRECT, AI_VIDEO_CAPTION_LABEL),
     Case(FactoryReelsChannel, "reel", FALLBACK, AI_VIDEO_CAPTION_LABEL),
+    Case(FactoryReelsChannel, "reel", BUFFER, ACCOUNT_LABEL),
 )
 
 
@@ -324,6 +335,29 @@ class PublishingServer:
                 return response(status=INBOX if self.inbox else COMPLETE)
         if str(request.url) == UPLOAD_URL:
             return httpx.Response(201)
+        if host == "uploads.buffer.com":
+            return httpx.Response(201, json={"id": "asset", "status": "ready"})
+        if host == "api.buffer.com":
+            query = json.loads(request.content)["query"]
+            if query.startswith("query Channel"):
+                data = {
+                    "channel": {
+                        "organizationId": "org",
+                        "service": "tiktok",
+                        "isDisconnected": False,
+                        "isLocked": False,
+                    }
+                }
+            elif query.startswith("mutation"):
+                data = {
+                    "createPost": {
+                        "__typename": "PostActionSuccess",
+                        "post": {"id": "post"},
+                    }
+                }
+            else:
+                data = {"post": {"status": "sent", "externalLink": None}}
+            return httpx.Response(200, json={"data": data})
         if host == "api.telegram.org" and path.endswith("/sendMessage"):
             return httpx.Response(200, json={"ok": True, "result": {"message_id": 1}})
         raise AssertionError(f"Unexpected request: {request.method} {host}")
@@ -332,7 +366,10 @@ class PublishingServer:
         matches = [
             req
             for req in self.requests
-            if req.method == method and req.url.path.endswith(path)
+            if req.method == method
+            and req.url.path.endswith(path)
+            # Buffer has one address for everything; only the mutation posts.
+            and (req.url.host != "api.buffer.com" or b"mutation" in req.content)
         ]
         bodies = [
             json.loads(req.content)
@@ -355,6 +392,8 @@ def reel_destination(target, client):
         return YouTubeChannel(client, clock=lambda: NOW)
     if target == "youtube-account":
         return YouTubeChannel(client, account=ACCOUNT, clock=lambda: NOW)
+    if target == "buffer":
+        return BufferTikTokChannel(client, TIKTOK_ACCOUNT, "channel")
     if target in {"draft-account", "direct-account"}:
         mode = "draft" if target == "draft-account" else "direct"
         return TikTokChannel(client, account=TIKTOK_ACCOUNT, mode=mode)
@@ -497,6 +536,7 @@ def publish_case(case, ai, client, monkeypatch):
                 "fallback",
                 "direct-account",
                 "draft-account",
+                "buffer",
             },
             tiktok_choice=(lambda *_: choice)
             if target in {"direct", "fallback", "direct-account"}
@@ -583,7 +623,7 @@ def test_ai_label_in_outgoing_payload(case, ai, monkeypatch):
             assert caption.endswith(f"\n\n{label}\n\n{footer}")
         else:
             assert caption.endswith(f"\n\n{label}")
-    for flag_path in (INSTAGRAM.flag, YOUTUBE.flag, DIRECT.flag):
+    for flag_path in (INSTAGRAM.flag, YOUTUBE.flag, DIRECT.flag, BUFFER.flag):
         flag = field(payload, flag_path)
         if ai and flag_path == wire.flag:
             if wire is INSTAGRAM:
@@ -599,7 +639,7 @@ def test_ai_label_in_outgoing_payload(case, ai, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "target", ["instagram", "facebook", "youtube", "draft", "direct"]
+    "target", ["instagram", "facebook", "youtube", "draft", "direct", "buffer"]
 )
 def test_reel_adapters_reject_unlabelled_ai_video(target):
     def route(request):

@@ -277,3 +277,51 @@ def test_tiktok_mode(monkeypatch, mode):
     else:
         with pytest.raises(ConfigError, match="TIKTOK_MODE must be draft or direct"):
             Settings.from_env()
+
+
+@pytest.mark.parametrize(
+    ("key", "channels", "expected"),
+    [
+        (None, "tiktok=a1", None),
+        ("mock-buffer", "", None),
+        ("mock-buffer", "tiktok=a1", {"tiktok": "a1"}),
+        (
+            "mock-buffer",
+            "tiktok-plitkivtsi=b2, tiktok-hearsay=a1",
+            {"tiktok-plitkivtsi": "b2", "tiktok-hearsay": "a1"},
+        ),
+    ],
+)
+def test_buffer_needs_a_key_and_channels(monkeypatch, key, channels, expected):
+    for name, value in REQUIRED.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("BUFFER_API_KEY", raising=False)
+    if key is not None:
+        monkeypatch.setenv("BUFFER_API_KEY", key)
+    monkeypatch.setenv("BUFFER_TIKTOK_CHANNELS", channels)
+    settings = Settings.from_env()
+    if expected is None:
+        assert settings.buffer is None
+        return
+    assert settings.buffer.tiktok_channels == expected
+    assert key in settings.secret_values()
+    assert key not in repr(settings)
+
+
+@pytest.mark.parametrize("raw", ["a1", "youtube=a1", "tiktok=", "tiktok=a,tiktok=b"])
+def test_invalid_buffer_channels(monkeypatch, raw):
+    for name, value in REQUIRED.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("BUFFER_TIKTOK_CHANNELS", raw)
+    with pytest.raises(ConfigError, match="BUFFER_TIKTOK_CHANNELS must be"):
+        Settings.from_env()
+
+
+def test_buffer_excludes_direct_mode(monkeypatch):
+    for name, value in REQUIRED.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("BUFFER_API_KEY", "mock-buffer")
+    monkeypatch.setenv("BUFFER_TIKTOK_CHANNELS", "tiktok=a1")
+    monkeypatch.setenv("TIKTOK_MODE", "direct")
+    with pytest.raises(ConfigError, match="TIKTOK_MODE must be draft when Buffer"):
+        Settings.from_env()

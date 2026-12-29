@@ -72,6 +72,21 @@ def test_summary_is_one_ukrainian_message_with_links():
     ]
 
 
+def test_buffer_post_is_out_even_before_its_link_is_known():
+    # ADR 031: Buffer publishes for real, so nothing waits in the inbox.
+    url = "https://www.tiktok.com/@plitkivtsi/video/7"
+    lines = publish_summary(
+        RELEASE,
+        [
+            row("tiktok", PublicationStatus.PUBLISHED, "buffer:post1"),
+            row("tiktok-plitkivtsi", PublicationStatus.PUBLISHED, url),
+        ],
+        lambda _, remote_id: remote_id if remote_id.startswith("https://") else "",
+        HANDLES.get,
+    ).splitlines()
+    assert lines[1:] == ["✅ TikTok: вийшло", f"✅ TikTok @plitkivtsi: {url}"]
+
+
 def test_published_without_link_still_says_it_went_out():
     text = publish_summary(
         RELEASE,

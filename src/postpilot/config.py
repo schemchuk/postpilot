@@ -39,6 +39,15 @@ class TikTokSettings:
 
 
 @dataclass(frozen=True)
+class BufferSettings:
+    """ADR 031: TikTok accounts named here are posted by Buffer, the others stay drafts."""
+
+    api_key: str = field(repr=False)
+    # Account channel name (`tiktok-plitkivtsi`) -> Buffer channel ID.
+    tiktok_channels: Mapping[str, str]
+
+
+@dataclass(frozen=True)
 class ThreadsSettings:
     app_id: str = field(repr=False)
     app_secret: str = field(repr=False)
@@ -107,6 +116,7 @@ class Settings:
     imap: ImapSettings | None = None
     youtube: YouTubeSettings | None = None
     tiktok: TikTokSettings | None = None
+    buffer: BufferSettings | None = None
 
     @classmethod
     def from_env(
@@ -146,6 +156,10 @@ class Settings:
         tiktok_mode = values.get("TIKTOK_MODE", "draft")
         if tiktok_mode not in {"draft", "direct"}:
             raise ConfigError("TIKTOK_MODE must be draft or direct")
+        buffer_key = values.get("BUFFER_API_KEY")
+        buffer_channels = _buffer_channels(values.get("BUFFER_TIKTOK_CHANNELS", ""))
+        if buffer_key and buffer_channels and tiktok_mode != "draft":
+            raise ConfigError("TIKTOK_MODE must be draft when Buffer posts to TikTok")
         tiktok_env = values.get("TIKTOK_ENV", "sandbox")
         if tiktok_env not in {"sandbox", "production"}:
             raise ConfigError("TIKTOK_ENV must be sandbox or production")
@@ -224,6 +238,9 @@ class Settings:
             )
             if tiktok_key and tiktok_secret
             else None,
+            BufferSettings(buffer_key, buffer_channels)
+            if buffer_key and buffer_channels
+            else None,
         )
 
     def secret_values(self) -> tuple[str, ...]:
@@ -245,6 +262,8 @@ class Settings:
             values += (self.tiktok.client_key, self.tiktok.client_secret)
             if self.tiktok.refresh_token:
                 values += (self.tiktok.refresh_token,)
+        if self.buffer is not None:
+            values += (self.buffer.api_key,)
         if self.threads is not None:
             values += (
                 self.threads.app_id,
@@ -266,6 +285,19 @@ def _require(values: Mapping[str, str], name: str) -> str:
     if not (value := values.get(name)):
         raise ConfigError(name)
     return value
+
+
+def _buffer_channels(raw: str) -> dict[str, str]:
+    """`tiktok-plitkivtsi=<id>,tiktok-hearsay=<id>` -> channel IDs by account."""
+    channels = {}
+    for entry in filter(None, (part.strip() for part in raw.split(","))):
+        match = re.fullmatch(r"(tiktok(?:-[a-z0-9-]+)?)=([A-Za-z0-9_-]{1,100})", entry)
+        if match is None or match[1] in channels:
+            raise ConfigError(
+                "BUFFER_TIKTOK_CHANNELS must be tiktok-<account>=<id>,..."
+            )
+        channels[match[1]] = match[2]
+    return channels
 
 
 def _read_dotenv(path: Path) -> dict[str, str]:

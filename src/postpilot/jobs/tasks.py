@@ -28,6 +28,7 @@ from postpilot.channels.base import (
     ChannelError,
     TransientChannelError,
 )
+from postpilot.channels.buffer_tiktok import BUFFER_PROVIDER, BufferTikTokChannel
 from postpilot.channels.facebook_reels import FacebookReelsChannel
 from postpilot.channels.factory import (
     FactoryAssets,
@@ -112,6 +113,7 @@ from postpilot.tokens.youtube import (
     YouTubeTokenManager,
 )
 from postpilot.trace import error_fields, trace
+from postpilot.video.buffer import BufferAPIError, BufferClient
 from postpilot.video.heygen import HeyGenClient
 from postpilot.video.pipeline import render_one
 from postpilot.video.publications import LINKEDIN_VIDEO_CHANNELS, VideoPublicationStore
@@ -698,6 +700,8 @@ def publish_reels(
         tiktok_tokens: dict[str, str | None] = {}
 
         def read_token(provider: str) -> str | None:
+            if provider == BUFFER_PROVIDER:
+                return settings.buffer.api_key if settings.buffer else None
             account = projects.account(provider)
             if account is not None and account.network == "youtube":
                 if provider not in youtube_tokens and settings.youtube is not None:
@@ -777,20 +781,29 @@ def publish_reels(
         ]
         tiktoks: dict[str, TikTokChannel] = {}
         tiktok_settings = None
-        if settings.tiktok is not None:
-            if settings.tiktok.mode == "direct":
-                tiktok_settings = TikTokSettingsStore(conn)
-            if not is_paused(TikTokChannel.name):
-                tiktoks["tiktok"] = TikTokChannel(
-                    client, mode=settings.tiktok.mode, clock=_now
-                )
-                reel_channels.append(tiktoks["tiktok"])
-            for account in projects.extra_accounts():
-                if account.network == "tiktok" and not is_paused(account.name):
-                    tiktoks[account.name] = TikTokChannel(
-                        client, account=account, mode=settings.tiktok.mode, clock=_now
+        if settings.tiktok is not None and settings.tiktok.mode == "direct":
+            tiktok_settings = TikTokSettingsStore(conn)
+        # ADR 031: an account with a Buffer channel is posted by Buffer, else a draft.
+        buffered = settings.buffer.tiktok_channels if settings.buffer else {}
+        for account in projects.accounts("tiktok"):
+            if is_paused(account.name):
+                continue
+            destination = (
+                reel_channels
+                if account.name == TikTokChannel.name
+                else account_channels
+            )
+            if account.name in buffered:
+                destination.append(
+                    BufferTikTokChannel(
+                        client, account, buffered[account.name], clock=_now
                     )
-                    account_channels.append(tiktoks[account.name])
+                )
+            elif settings.tiktok is not None:
+                tiktoks[account.name] = TikTokChannel(
+                    client, account=account, mode=settings.tiktok.mode, clock=_now
+                )
+                destination.append(tiktoks[account.name])
         permalinks = {
             channel.name: channel.permalink
             for channel in (*reel_channels, *account_channels)
@@ -828,7 +841,7 @@ def publish_reels(
                                 )
                         elif links:
                             link = permalinks[name](publication.remote_id)
-                            alert(notify, f"{name}: опубліковано {link}")
+                            alert(notify, f"{name}: опубліковано {link}".rstrip())
                         break
 
         own_video_failed = False
@@ -998,6 +1011,7 @@ def check_tokens(settings: Settings, conn: Connection[TupleRow]) -> None:
         and settings.instagram is None
         and settings.youtube is None
         and settings.tiktok is None
+        and settings.buffer is None
     ):
         return
     state = ItemRepo(conn).bot_state
@@ -1071,6 +1085,31 @@ def check_tokens(settings: Settings, conn: Connection[TupleRow]) -> None:
                             f"потім запусти {command}",
                         ),
                     )
+        if settings.buffer is not None:
+            api = BufferClient(client, settings.buffer.api_key)
+            # Two accounts may share one Buffer channel: one check, one alert.
+            channels = {
+                channel_id: name
+                for name, channel_id in settings.buffer.tiktok_channels.items()
+            }
+            for channel_id, name in channels.items():
+                try:
+                    if api.channel(channel_id).connected:
+                        continue
+                    problem = (
+                        "Buffer втратив доступ до акаунта TikTok; під'єднай його знову: "
+                        "https://publish.buffer.com/settings/channels"
+                    )
+                except BufferAPIError as error:
+                    if error.uncertain:
+                        logger.warning("Buffer check unavailable")
+                        continue
+                    problem = str(error)
+                state.send_token_alert_once(
+                    f"{BUFFER_PROVIDER}:{name}",
+                    now.date(),
+                    partial(notifier.send_alert, f"{name}: {problem}"),
+                )
         managers = _managers(settings, store, client)
         report = service.check_tokens(
             managers.values(), notifier.send_alert, state, now
